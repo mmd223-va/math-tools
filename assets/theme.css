@@ -320,3 +320,12 @@ html body:not(#a):not(#b) main.container .hero{box-shadow:0 14px 30px -18px rgba
 html body.dark:not(#a):not(#b) main.container .hero{box-shadow:0 14px 30px -18px rgba(0,0,0,.6)!important}
 html body:not(#a):not(#b) main.container .fbx::before{display:none!important}
 html body:not(#a):not(#b) main.container .hero-decoration{opacity:.5!important}
+
+/* multi-line number boxes (GPA, statistics) */
+html body:not(#a):not(#b) main.container .page:not(#home) textarea{
+  display:block;width:100%;box-sizing:border-box;min-height:150px;resize:vertical;margin:0 0 12px;padding:12px 14px;
+  background:var(--surface-2)!important;color:var(--text)!important;border:1.5px solid var(--line)!important;border-radius:14px!important;
+  font:inherit!important;font-size:1.02rem!important;line-height:1.9;direction:ltr;text-align:left;box-shadow:none!important;
+  transition:border-color .15s,box-shadow .15s,background .15s}
+html body:not(#a):not(#b) main.container .page:not(#home) textarea:focus{border-color:var(--primary)!important;background:var(--surface)!important;box-shadow:var(--ring)!important;outline:none}
+html body:not(#a):not(#b) main.container .page:not(#home) textarea::placeholder{color:var(--muted);opacity:.8}

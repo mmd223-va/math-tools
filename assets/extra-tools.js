@@ -331,6 +331,123 @@
     render();
   }
 
+
+  /* ====================== batch 1: GPA, unit converter, statistics ====================== */
+  function cleanNum(x) { return x.replace(/٫/g, '.').replace(/٬/g, ''); }
+  function areaField(id, label, ph) {
+    return '<label>' + label + '</label><textarea id="' + id + '" rows="7" data-digits="text" spellcheck="false" placeholder="' + ph + '"></textarea>';
+  }
+  function areaText(id) { var el = document.getElementById(id); return el ? latinDigits(cleanNum(el.value)) : ''; }
+
+  /* ----- GPA: weighted average ----- */
+  function runGpa() {
+    var scale = Number(val('gp_scale') || 20);
+    var lines = areaText('gp_text').split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean);
+    if (!lines.length) return { text: t('نمره‌ها را وارد کن؛ هر خط یک درس.', 'Enter the grades, one course per line.') };
+    var sumW = 0, sumGW = 0, terms = [];
+    for (var i = 0; i < lines.length; i++) {
+      var parts = lines[i].split(/[\s,،;×*]+/).filter(Boolean), g = Number(parts[0]), w = parts.length > 1 ? Number(parts[1]) : 1, n = i + 1;
+      if (parts.length > 2 || isNaN(g) || isNaN(w)) return { text: t('خط ' + n + ' درست نیست؛ هر خط باید «نمره» یا «نمره و واحد» باشد.', 'Line ' + n + ' is not valid; each line must be "grade" or "grade and credits".') };
+      if (g < 0 || g > scale) return { text: t('نمرهٔ خط ' + n + ' باید بین ۰ و ' + scale + ' باشد.', 'The grade on line ' + n + ' must be between 0 and ' + scale + '.') };
+      if (w <= 0) return { text: t('واحد (ضریب) خط ' + n + ' باید بزرگ‌تر از صفر باشد.', 'The credits (weight) on line ' + n + ' must be greater than zero.') };
+      sumW += w; sumGW += g * w; terms.push(fmt(g) + '×' + fmt(w));
+    }
+    var gpa = sumGW / sumW, shown = gpa.toFixed(2);
+    var calc = (terms.length <= 12 ? terms.join(' + ') : t('همهٔ ', 'all ') + terms.length + t(' درس', ' courses')) + ' = ' + fmt(sumGW);
+    var text = t('معدل: ', 'GPA: ') + shown + (scale === 20 ? '' : ' / ' + scale) + '\n' +
+      t('تعداد درس‌ها: ', 'Courses: ') + lines.length + '\n' +
+      t('مجموع واحدها (ضریب‌ها): ', 'Total credits (weights): ') + fmt(sumW) + '\n' +
+      t('مراحل حل:', 'Steps:') + '\n' + calc + '\n' + t('معدل = مجموع (نمره × واحد) ÷ مجموع واحدها = ', 'GPA = sum(grade × credits) ÷ total credits = ') + fmt(sumGW) + ' ÷ ' + fmt(sumW) + ' = ' + shown;
+    return { text: text, detail: lines.length + t(' درس', ' courses'), result: t('معدل ', 'GPA ') + shown };
+  }
+
+  /* ----- unit converter ----- */
+  function U(id, fa, en_, f) { S(fa, en_); return { id: id, fa: fa, en: en_, f: f }; }
+  var UNITS = {
+    length: { fa: S('طول', 'Length'), u: [U('mm', 'میلی‌متر', 'Millimeter', 0.001), U('cm', 'سانتی‌متر', 'Centimeter', 0.01), U('m', 'متر', 'Meter', 1), U('km', 'کیلومتر', 'Kilometer', 1000), U('in', 'اینچ', 'Inch', 0.0254), U('ft', 'فوت', 'Foot', 0.3048), U('yd', 'یارد', 'Yard', 0.9144), U('mi', 'مایل', 'Mile', 1609.344)] },
+    mass: { fa: S('وزن', 'Weight'), u: [U('mg', 'میلی‌گرم', 'Milligram', 0.000001), U('g', 'گرم', 'Gram', 0.001), U('kg', 'کیلوگرم', 'Kilogram', 1), U('t', 'تن', 'Tonne', 1000), U('lb', 'پوند', 'Pound', 0.45359237), U('oz', 'اونس', 'Ounce', 0.028349523125), U('mes', 'مثقال', 'Mesghal', 0.0046875), U('seer', 'سیر', 'Seer', 0.075)] },
+    temp: { fa: S('دما', 'Temperature'), u: [U('c', 'سلسیوس', 'Celsius', 0), U('f', 'فارنهایت', 'Fahrenheit', 0), U('k', 'کلوین', 'Kelvin', 0)] },
+    area: { fa: S('مساحت', 'Area'), u: [U('cm2', 'سانتی‌متر مربع', 'Square centimeter', 0.0001), U('m2', 'متر مربع', 'Square meter', 1), U('ha', 'هکتار', 'Hectare', 10000), U('km2', 'کیلومتر مربع', 'Square kilometer', 1000000), U('in2', 'اینچ مربع', 'Square inch', 0.00064516), U('ft2', 'فوت مربع', 'Square foot', 0.09290304), U('ac', 'اکر', 'Acre', 4046.8564224)] },
+    volume: { fa: S('حجم', 'Volume'), u: [U('ml', 'میلی‌لیتر', 'Milliliter', 0.001), U('l', 'لیتر', 'Liter', 1), U('m3', 'متر مکعب', 'Cubic meter', 1000), U('gal', 'گالن (آمریکا)', 'Gallon (US)', 3.785411784)] },
+    speed: { fa: S('سرعت', 'Speed'), u: [U('ms', 'متر بر ثانیه', 'Meter per second', 1), U('kmh', 'کیلومتر بر ساعت', 'Kilometer per hour', 1 / 3.6), U('mph', 'مایل بر ساعت', 'Mile per hour', 0.44704), U('kn', 'گره', 'Knot', 1852 / 3600)] },
+    time: { fa: S('زمان', 'Time'), u: [U('s', 'ثانیه', 'Second', 1), U('min', 'دقیقه', 'Minute', 60), U('h', 'ساعت', 'Hour', 3600), U('d', 'روز', 'Day', 86400), U('wk', 'هفته', 'Week', 604800)] }
+  };
+  function uname(u) { return isEn() ? u.en : u.fa; }
+  function fmtU(n) {
+    if (n === 0) return '0';
+    var a = Math.abs(n);
+    if (a >= 1e9 || a < 1e-6) return n.toExponential(6).replace(/\.?0+e/, 'e').replace('-', '\u2212');
+    return String(parseFloat(n.toPrecision(10))).replace('-', '\u2212');
+  }
+  function convertUnit(cat, from, to, x) {
+    if (cat === 'temp') {
+      var c = from === 'c' ? x : from === 'f' ? (x - 32) * 5 / 9 : x - 273.15;
+      return to === 'c' ? c : to === 'f' ? c * 9 / 5 + 32 : c + 273.15;
+    }
+    var list = UNITS[cat].u, a = list.filter(function (u) { return u.id === from; })[0], b = list.filter(function (u) { return u.id === to; })[0];
+    return x * a.f / b.f;
+  }
+  function runUnits() {
+    var cat = val('uc') || 'length', list = UNITS[cat].u, x = num('uv');
+    if (isNaN(x)) return { text: t('مقدار را به‌صورت عدد وارد کن.', 'Enter the value as a number.') };
+    var from = val('uf'), to = val('ut');
+    if (cat === 'temp') {
+      var cel = convertUnit('temp', from, 'c', x);
+      if (cel < -273.15) return { text: t('این دما از صفر مطلق کمتر است.', 'This temperature is below absolute zero.') };
+    }
+    var fu = list.filter(function (u) { return u.id === from; })[0], tu = list.filter(function (u) { return u.id === to; })[0], y = convertUnit(cat, from, to, x);
+    var main = fmtU(x) + ' ' + uname(fu) + ' = ' + fmtU(y) + ' ' + uname(tu);
+    var all = list.map(function (u) { return fmtU(convertUnit(cat, from, u.id, x)) + ' ' + uname(u); });
+    return { text: main + '\n' + t('همهٔ واحدها:', 'All units:') + '\n' + all.join('\n'), detail: fmtU(x) + ' ' + uname(fu), result: main };
+  }
+  function mountUnits(page) {
+    var cat = page.querySelector('#uc'), f = page.querySelector('#uf'), to = page.querySelector('#ut');
+    function fill() {
+      var list = UNITS[cat.value].u, opts = list.map(function (u) { return '<option value="' + u.id + '">' + u.fa + '</option>'; }).join('');
+      f.innerHTML = opts; to.innerHTML = opts;
+      f.value = list[0].id; to.value = list[1].id;
+      translateStatic(f); translateStatic(to);
+    }
+    cat.addEventListener('change', function () { fill(); page.querySelector('#extraResult').hidden = true; });
+    fill();
+  }
+
+  /* ----- statistics ----- */
+  function runStats() {
+    var parts = areaText('st_text').split(/[\s,،;]+/).filter(Boolean);
+    if (!parts.length) return { text: t('عددها را وارد کن.', 'Enter the numbers.') };
+    var xs = parts.map(Number);
+    if (xs.some(isNaN)) return { text: t('همهٔ مقدارها باید عدد باشند.', 'Every value must be a number.') };
+    if (xs.length > 5000) return { text: t('حداکثر ۵۰۰۰ عدد پذیرفته می‌شود.', 'At most 5000 numbers are accepted.') };
+    var n = xs.length, sum = xs.reduce(function (a, b) { return a + b; }, 0), mean = sum / n;
+    var sorted = xs.slice().sort(function (a, b) { return a - b; });
+    var median = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+    var freq = {}, maxF = 0;
+    xs.forEach(function (x) { freq[x] = (freq[x] || 0) + 1; if (freq[x] > maxF) maxF = freq[x]; });
+    var modes = maxF > 1 ? Object.keys(freq).filter(function (k) { return freq[k] === maxF; }).map(Number).sort(function (a, b) { return a - b; }) : [];
+    var ss = xs.reduce(function (a, x) { return a + (x - mean) * (x - mean); }, 0);
+    var popVar = ss / n, lines = [
+      t('تعداد: ', 'Count: ') + n,
+      t('مجموع: ', 'Sum: ') + fmt(sum),
+      t('میانگین: ', 'Mean: ') + fmt(mean),
+      t('میانه: ', 'Median: ') + fmt(median),
+      t('مد: ', 'Mode: ') + (modes.length ? modes.map(fmt).join(t('، ', ', ')) : t('ندارد', 'none')),
+      t('کمترین: ', 'Minimum: ') + fmt(sorted[0]) + t('   بیشترین: ', '   Maximum: ') + fmt(sorted[n - 1]),
+      t('دامنهٔ تغییرات: ', 'Range: ') + fmt(sorted[n - 1] - sorted[0]),
+      t('واریانس جامعه: ', 'Population variance: ') + fmt(popVar) + t('   انحراف معیار جامعه: ', '   population standard deviation: ') + fmt(Math.sqrt(popVar))
+    ];
+    var steps = [t('میانگین = مجموع ÷ تعداد = ', 'Mean = sum ÷ count = ') + fmt(sum) + ' ÷ ' + n + ' = ' + fmt(mean),
+                 'Σ(x − ' + t('میانگین', 'mean') + ')² = ' + fmt(ss),
+                 t('واریانس جامعه = ', 'Population variance = ') + fmt(ss) + ' ÷ ' + n + ' = ' + fmt(popVar)];
+    if (n > 1) {
+      var sv = ss / (n - 1);
+      lines.push(t('واریانس نمونه: ', 'Sample variance: ') + fmt(sv) + t('   انحراف معیار نمونه: ', '   sample standard deviation: ') + fmt(Math.sqrt(sv)));
+      steps.push(t('واریانس نمونه = ', 'Sample variance = ') + fmt(ss) + ' ÷ ' + (n - 1) + ' = ' + fmt(sv));
+    }
+    return { text: lines.join('\n') + '\n' + t('مراحل حل:', 'Steps:') + '\n' + steps.join('\n') + '\n' + t('انحراف معیار = جذر واریانس', 'Standard deviation = square root of the variance'),
+             detail: n + t(' عدد', ' numbers'), result: t('میانگین ', 'Mean ') + fmt(mean) };
+  }
+
   /* translate the static strings of the pages above while the English UI is on */
   function translateStatic(root) {
     if (!isEn()) return;
@@ -345,6 +462,38 @@
   });
 
   var TOOLS = {
+
+    gpa: {
+      title: S('محاسبه معدل', 'GPA Calculator'),
+      desc: S('معدل چطور حساب می‌شود؟', 'How is the GPA calculated?'),
+      help: S('معدل میانگین وزنی نمره‌هاست: مجموع (نمره × واحد) تقسیم بر مجموع واحدها. هر خط یک درس است: نمره و بعد واحد (یا ضریب)، مثل «۱۸ ۳». اگر واحد را ننویسی، ۱ حساب می‌شود.',
+              'The GPA is the weighted average of the grades: sum of (grade × credits) divided by total credits. Each line is one course: grade, then credits (or weight), like "18 3". If you leave the credits out, 1 is used.'),
+      fields: '<label>' + S('مقیاس نمره', 'Grade scale') + '</label><select id="gp_scale"><option value="20">' + S('از ۲۰', 'Out of 20') + '</option><option value="100">' + S('از ۱۰۰', 'Out of 100') + '</option><option value="4">' + S('از ۴', 'Out of 4') + '</option></select>' +
+              areaField('gp_text', S('نمره و واحد هر درس (هر خط یک درس)', 'Grade and credits of each course (one per line)'), S('مثلاً:\n18 3\n15 2\n16 3', 'e.g.\n18 3\n15 2\n16 3')),
+      button: S('محاسبه معدل', 'Calculate GPA'),
+      run: runGpa
+    },
+    units: {
+      title: S('تبدیل واحد', 'Unit Converter'),
+      desc: S('تبدیل واحد چطور کار می‌کند؟', 'How does the unit converter work?'),
+      help: S('دسته، مقدار و واحدها را انتخاب کن. هر مقدار اول به واحد پایهٔ دسته (مثلاً متر) تبدیل و بعد به واحد مقصد برده می‌شود؛ دما با فرمول‌های مخصوص خودش.',
+              'Choose a category, a value and the units. Every value is first converted to the category base unit (for example meters) and then to the target unit; temperature uses its own formulas.'),
+      fields: '<label>' + S('دسته', 'Category') + '</label><select id="uc">' + Object.keys(UNITS).map(function (k) { return '<option value="' + k + '">' + UNITS[k].fa + '</option>'; }).join('') + '</select>' +
+              numField('uv', S('مقدار', 'Value'), S('مثلاً 5', 'e.g. 5')) +
+              '<label>' + S('از واحد', 'From') + '</label><select id="uf"></select><label>' + S('به واحد', 'To') + '</label><select id="ut"></select>',
+      button: S('تبدیل کن', 'Convert'),
+      run: runUnits,
+      mount: mountUnits
+    },
+    stats: {
+      title: S('آمار و انحراف معیار', 'Statistics and Standard Deviation'),
+      desc: S('میانگین، میانه، مد و انحراف معیار چطور حساب می‌شوند؟', 'How are the mean, median, mode and standard deviation computed?'),
+      help: S('عددها را با فاصله، ویرگول یا خط جدید جدا کن (اعشار با نقطه). میانه عدد وسط داده‌های مرتب‌شده، مد پرتکرارترین مقدار و انحراف معیار جذر واریانس است.',
+              'Separate the numbers with spaces, commas or new lines (decimal point for fractions). The median is the middle of the sorted data, the mode is the most frequent value and the standard deviation is the square root of the variance.'),
+      fields: areaField('st_text', S('عددها', 'Numbers'), S('مثلاً: 2 4 4 4 5 5 7 9', 'e.g. 2 4 4 4 5 5 7 9')),
+      button: S('محاسبه', 'Calculate'),
+      run: runStats
+    },
 
     line: {
       title: S('معادله خط', 'Line Equation'),

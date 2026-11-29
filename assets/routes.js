@@ -19,7 +19,10 @@
     'extra-geometry': '/area-perimeter/',
     'extra-comb': '/permutation-combination/',
     'extra-ratio': '/rule-of-three/',
-    'extra-system': '/linear-system/'
+    'extra-system': '/linear-system/',
+    'extra-gpa': '/gpa-calculator/',
+    'extra-units': '/unit-converter/',
+    'extra-stats': '/statistics-calculator/'
   };
   var here = document.body.getAttribute('data-tool') || 'home';
   var origShow = window.showPage;
@@ -44,7 +47,7 @@
   if (here === 'extra-equation') origExtra('equation');
   if (here === 'extra-quadratic') window.openMathTool('quadratic');
   if (here === 'extra-base') window.openMathTool('base');
-  ['line', 'simplify', 'geometry', 'comb', 'ratio', 'system'].forEach(function (k) {
+  ['line', 'simplify', 'geometry', 'comb', 'ratio', 'system', 'gpa', 'units', 'stats'].forEach(function (k) {
     if (here === 'extra-' + k) window.openMathTool(k);
   });
 })();

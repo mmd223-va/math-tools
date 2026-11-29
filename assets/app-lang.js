@@ -1,5 +1,8 @@
 (function(){
   const translations = {
+    "محاسبه معدل":"GPA Calculator",
+    "تبدیل واحد":"Unit Converter",
+    "آمار و انحراف معیار":"Statistics and Standard Deviation",
     "معادله خط":"Line Equation",
     "ساده کردن کسر":"Simplify a Fraction",
     "مساحت و محیط اشکال":"Area and Perimeter",
@@ -39,9 +42,9 @@
     "حالت تیره":"Dark mode","حالت روشن":"Light mode",
     "✦ همراه هوشمند ریاضی تو":"✦ Your smart math companion",
     "ابزارهای ریاضی آنلاین؛ محاسبه آسان و رایگان":"Online Math Tools — Easy and Free Calculations",
-    "با ۱۸ ابزار رایگان ریاضی، محاسباتی مثل کسر و درصد، میانگین، ب.م.م و ک.م.م و پیدا کردن اعداد اول را آنلاین انجام بده؛ بدون نیاز به نصب برنامه.":"Use 18 free online math tools to calculate fractions, percentages, averages, GCD and LCM, and find prime numbers — no installation required.",
+    "با ۲۱ ابزار رایگان ریاضی، محاسباتی مثل کسر و درصد، میانگین، ب.م.م و ک.م.م و پیدا کردن اعداد اول را آنلاین انجام بده؛ بدون نیاز به نصب برنامه.":"Use 21 free online math tools to calculate fractions, percentages, averages, GCD and LCM, and find prime numbers — no installation required.",
     "شروع با تجزیه اعداد":"Start Factoring Numbers","جعبه‌ابزار ریاضی":"Math Toolbox",
-    "ابزار موردنیازت را انتخاب کن.":"Choose the tool you need.","18 ابزار":"18 tools",
+    "ابزار موردنیازت را انتخاب کن.":"Choose the tool you need.","21 ابزار":"21 tools",
     "جست‌وجوی ابزار":"Search tools","♡ علاقه‌مندی‌ها":"♡ Favorites",
     "همه":"All","محاسبات پایه":"Basic calculations","نظریه اعداد":"Number theory",
     "باز کردن ابزار ←":"Open tool →","ماشین‌حساب دنباله‌ای":"Sequence Calculator",

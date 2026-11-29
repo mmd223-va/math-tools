@@ -6,7 +6,7 @@
   function isolateLTR(text) {
     if (text.indexOf(LRI) !== -1) return text;
     return text.replace(/[^\u0600-\u06FF\u200c\n]+/g, function (run) {
-      var m = run.match(/^([\s:.,;)\]»]*)([\s\S]*?)([\s:.,;(\[«]*)$/);
+      var m = run.match(/^([\s:.,;)\]»=≈]*)([\s\S]*?)([\s:.,;(\[«=≈]*)$/);
       var core = m[2];
       if (!/[A-Za-z0-9]/.test(core)) return run;
       return m[1] + LRI + core + PDI + m[3];
