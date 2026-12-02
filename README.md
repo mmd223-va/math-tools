@@ -2,7 +2,7 @@
 
 مجموعه‌ای از ابزارهای رایگان ریاضی به فارسی، بدون نیاز به نصب و بدون سرور؛ فقط HTML، CSS و جاوااسکریپت که روی GitHub Pages اجرا می‌شود.
 
-## ابزارها (21 ابزار)
+## ابزارها (27 ابزار)
 
 | ابزار | آدرس |
 |---|---|
@@ -27,6 +27,14 @@
 | محاسبه معدل | `/gpa-calculator/` |
 | تبدیل واحد | `/unit-converter/` |
 | آمار و انحراف معیار | `/statistics-calculator/` |
+| حجم اشکال | `/volume-calculator/` |
+| مثلثات | `/trigonometry-calculator/` |
+| ماتریس | `/matrix-calculator/` |
+| دنبالهٔ حسابی و هندسی | `/arithmetic-geometric-sequence/` |
+| تبدیل عدد به حروف و عدد رومی | `/number-to-words/` |
+| رسم نمودار | `/function-grapher/` |
+
+به‌علاوهٔ ۱۰ مقالهٔ آموزشی در `/articles/` و صفحهٔ `/whats-new/`.
 
 ## ساختار پروژه
 
@@ -41,6 +49,11 @@ assets/digits.js          پشتیبانی از ارقام فارسی در ور�
 assets/app-*.js           منطق ابزارهای اصلی، تاریخچه، علاقه‌مندی‌ها و زبان
 assets/extra-tools.js     معادله‌ها، تبدیل مبنا، هندسه، ترکیبیات و ابزارهای دیگر
 assets/routes.js          تبدیل جابه‌جایی بین ابزارها به آدرس‌های واقعی
+assets/share.js/css       دکمه‌های «کپی جواب» و «لینک اشتراک»
+assets/pwa.js             ثبت service worker و دکمهٔ نصب روی گوشی
+assets/articles.css, article.js  ظاهر صفحه‌های مقاله
+articles/, whats-new/     مقاله‌های آموزشی و فهرست تغییرها
+manifest.webmanifest, sw.js, icon-*.png  نصب‌پذیری و کار آفلاین
 assets/fonts/             فونت وزیرمتن (woff2 سبک‌شده)
 sitemap.xml, robots.txt, 404.html
 ```
@@ -55,10 +68,16 @@ python -m http.server 8000
 
 بعد `http://localhost:8000` را باز کن.
 
+## تست خودکار
+
+با `pip install playwright && playwright install chromium` و سپس `python3 test_site.py`، `test_batch1.py`، `test_batch2.py`، `test_share.py`، `test_english.py` و `test_pwa.py`. با هر push در GitHub هم خودکار اجرا می‌شوند (`.github/workflows/checks.yml`).
+
 ## ویژگی‌ها
 
 - هر ابزار آدرس، عنوان و توضیح مخصوص خودش را دارد.
 - نتیجه همراه با مراحل حل نمایش داده می‌شود.
 - ارقام فارسی و عربی در همهٔ ورودی‌ها پذیرفته می‌شوند.
 - حالت روشن و تیره، نسخهٔ انگلیسی، تاریخچهٔ محاسبات و علاقه‌مندی‌ها.
+- «کپی جواب» و «لینک اشتراک» روی همهٔ ابزارها؛ لینک ورودی‌ها را در آدرس نگه می‌دارد.
+- نصب روی گوشی و کار آفلاین (PWA).
 - همهٔ محاسبه‌ها در مرورگر انجام می‌شود و داده‌ای به جایی ارسال نمی‌شود.

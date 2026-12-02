@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta name="site-build" content="87904582">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ب.م.م و ک.م.م چیست؟ روش محاسبه با مثال | ابزارهای ریاضی</title>
+<meta name="description" content="ب.م.م و ک.م.م را با تعریف ساده و مثال حل‌شده یاد بگیر: روش مقسوم‌علیه‌ها، تجزیه به عوامل اول و الگوریتم اقلیدس.">
+<meta name="theme-color" content="#2457c5">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://math-tools.ir/articles/what-is-gcd-lcm/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="fa_IR">
+<meta property="og:site_name" content="ابزارهای ریاضی آنلاین">
+<meta property="og:title" content="ب.م.م و ک.م.م چیست؟ روش محاسبه با مثال | ابزارهای ریاضی">
+<meta property="og:description" content="ب.م.م و ک.م.م را با تعریف ساده و مثال حل‌شده یاد بگیر: روش مقسوم‌علیه‌ها، تجزیه به عوامل اول و الگوریتم اقلیدس.">
+<meta property="og:url" content="https://math-tools.ir/articles/what-is-gcd-lcm/">
+<meta name="twitter:card" content="summary">
+<link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/assets/fonts/Vazirmatn-subset.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/articles.css?v=71ba04c0">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "ب.م.م و ک.م.م چیست؟",
+  "description": "ب.م.م و ک.م.م را با تعریف ساده و مثال حل‌شده یاد بگیر: روش مقسوم‌علیه‌ها، تجزیه به عوامل اول و الگوریتم اقلیدس.",
+  "inLanguage": "fa",
+  "datePublished": "2026-11-30",
+  "dateModified": "2026-11-30",
+  "mainEntityOfPage": "https://math-tools.ir/articles/what-is-gcd-lcm/",
+  "author": {
+    "@type": "Organization",
+    "name": "ابزارهای ریاضی"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "ابزارهای ریاضی"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "اگر ب.م.م دو عدد ۱ باشد چه می‌شود؟",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "به این دو عدد «نسبت به هم اول» می‌گویند و ک.م.م آن‌ها برابر حاصل‌ضربشان است؛ مثل ۸ و ۹ که ک.م.م آن‌ها ۷۲ است."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "ب.م.م برای چه به کار می‌رود؟",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "برای ساده‌کردن کسرها: ۱۸/۲۴ را بر ب.م.م دو عدد، یعنی ۶، تقسیم می‌کنیم و به ۳/۴ می‌رسیم."
+      }
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "ابزارهای ریاضی آنلاین",
+      "item": "https://math-tools.ir/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "مقاله‌های آموزشی",
+      "item": "https://math-tools.ir/articles/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "ب.م.م و ک.م.م چیست؟",
+      "item": "https://math-tools.ir/articles/what-is-gcd-lcm/"
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="ar-top"><a class="ar-brand" href="/"><span class="ar-mark" aria-hidden="true">∑</span><span>ابزارهای ریاضی</span></a><nav><a class="ar-link" href="/articles/">مقاله‌ها</a><button type="button" id="arTheme" class="ar-theme">🌙 حالت تیره</button></nav></header>
+<main class="ar">
+<h1>ب.م.م و ک.م.م چیست؟</h1>
+<p class="ar-lead">ب.م.م (بزرگ‌ترین مقسوم‌علیه مشترک) بزرگ‌ترین عددی است که هر دو عدد را بدون باقی‌مانده تقسیم می‌کند. ک.م.م (کوچک‌ترین مضرب مشترک) کوچک‌ترین عدد مثبتی است که مضرب هر دو عدد باشد. این دو در ساده‌کردن کسرها و جمع‌وتفریق کسرها بسیار به کار می‌آیند.</p>
+<div class="ar-cta"><a href="/gcd-lcm/"><span>ابزار ب.م.م و ک.م.م را امتحان کن</span><span aria-hidden="true">←</span></a><a href="/prime-factorization/"><span>ابزار تجزیه عدد به عوامل اول را امتحان کن</span><span aria-hidden="true">←</span></a></div>
+<h2>روش اول: فهرست‌کردن</h2>
+<p>مقسوم‌علیه‌های ۱۲ عبارت‌اند از ۱، ۲، ۳، ۴، ۶ و ۱۲ و مقسوم‌علیه‌های ۱۸ عبارت‌اند از ۱، ۲، ۳، ۶، ۹ و ۱۸. مشترک‌ها ۱، ۲، ۳ و ۶ هستند و بزرگ‌ترینشان ۶ است، پس ب.م.م(۱۲، ۱۸) = ۶. برای ک.م.م مضرب‌ها را می‌نویسیم: مضرب‌های ۱۲ عبارت‌اند از ۱۲، ۲۴، ۳۶، ۴۸ و ... و مضرب‌های ۱۸ عبارت‌اند از ۱۸، ۳۶، ۵۴ و ...؛ اولین عدد مشترک ۳۶ است، پس ک.م.م(۱۲، ۱۸) = ۳۶.</p>
+<h2>روش دوم: تجزیه به عوامل اول</h2>
+<p>اگر ۱۲ = ۲² × ۳ و ۱۸ = ۲ × ۳² باشد، برای ب.م.م از هر عامل مشترک کمترین توان را برمی‌داریم: ۲¹ × ۳¹ = ۶. برای ک.م.م از هر عامل بیشترین توان را برمی‌داریم: ۲² × ۳² = ۳۶.</p>
+<h2>روش سوم: الگوریتم اقلیدس</h2>
+<p>برای عددهای بزرگ، عدد بزرگ‌تر را بر کوچک‌تر تقسیم می‌کنیم و بعد کوچک‌تر را بر باقی‌مانده، تا باقی‌مانده صفر شود. آخرین مقسوم‌علیه ناصفر ب.م.م است.</p>
+<div class="ar-ex"><h3>مثال: ب.م.م ۴۸ و ۱۸۰</h3><p>۱۸۰ = ۳ × ۴۸ + ۳۶</p><p>۴۸ = ۱ × ۳۶ + ۱۲</p><p>۳۶ = ۳ × ۱۲ + ۰</p><p>پس ب.م.م برابر ۱۲ است.</p></div>
+<h2>رابطهٔ مفید</h2>
+<p>برای هر دو عدد، حاصل‌ضرب ب.م.م و ک.م.م برابر حاصل‌ضرب خود دو عدد است. در مثال بالا ۶ × ۳۶ = ۲۱۶ و ۱۲ × ۱۸ = ۲۱۶. پس اگر ب.م.م را بدانی، ک.م.م را از تقسیم حاصل‌ضرب بر ب.م.م به دست می‌آوری.</p>
+<div class="ar-mistake"><strong>اشتباه رایج</strong><p>ب.م.م همیشه کوچک‌تر یا مساوی هر دو عدد است و ک.م.م بزرگ‌تر یا مساوی هر دو؛ اگر برعکس شد، جای دو مفهوم را عوض کرده‌ای.</p></div>
+<h2>تمرین با پاسخ</h2>
+<details><summary>ب.م.م و ک.م.م ۱۵ و ۲۰ را پیدا کن.</summary><p>۱۵ = ۳ × ۵ و ۲۰ = ۲² × ۵ پس ب.م.م = ۵ و ک.م.م = ۲² × ۳ × ۵ = ۶۰.</p></details><details><summary>ب.م.م ۸۴ و ۱۳۲ را با الگوریتم اقلیدس پیدا کن.</summary><p>۱۳۲ = ۱×۸۴ + ۴۸، ۸۴ = ۱×۴۸ + ۳۶، ۴۸ = ۱×۳۶ + ۱۲، ۳۶ = ۳×۱۲ + ۰ پس ب.م.م = ۱۲ و ک.م.م = (۸۴ × ۱۳۲) ÷ ۱۲ = ۹۲۴.</p></details>
+<h2>سؤال‌های متداول</h2>
+<details><summary>اگر ب.م.م دو عدد ۱ باشد چه می‌شود؟</summary><p>به این دو عدد «نسبت به هم اول» می‌گویند و ک.م.م آن‌ها برابر حاصل‌ضربشان است؛ مثل ۸ و ۹ که ک.م.م آن‌ها ۷۲ است.</p></details><details><summary>ب.م.م برای چه به کار می‌رود؟</summary><p>برای ساده‌کردن کسرها: ۱۸/۲۴ را بر ب.م.م دو عدد، یعنی ۶، تقسیم می‌کنیم و به ۳/۴ می‌رسیم.</p></details>
+<h2>بیشتر بخوان</h2>
+<ul class="ar-list"><li><a href="/articles/prime-factorization-guide/">تجزیهٔ عدد به عوامل اول<span>تجزیهٔ عدد به عوامل اول را گام‌به‌گام یاد بگیر و با آن تعداد مقسوم‌علیه‌ها، ب.م.م و ک.م.م را پیدا کن.</span></a></li><li><a href="/articles/what-is-prime-number/">عدد اول چیست و چطور آن را تشخیص بدهیم؟<span>عدد اول چیست و چطور اول‌بودن یک عدد را بررسی کنیم؟ آموزش گام‌به‌گام با مثال و معرفی غربال اراتستن.</span></a></li></ul>
+<div class="ar-foot"><a href="/">همهٔ ابزارها</a><a href="/articles/">همهٔ مقاله‌ها</a></div>
+</main>
+<script src="/assets/article.js?v=44865f91"></script>
+<script src="/assets/pwa.js?v=69992da8"></script>
+</body>
+</html>

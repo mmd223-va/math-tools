@@ -55,7 +55,7 @@
     var detail = fmt(a) + 'x² + ' + fmt(b) + 'x + ' + fmt(c) + ' = 0';
     return {
       text: t('جواب: ', 'Answer: ') + answer + '\n' + t('مراحل حل:', 'Steps:') + '\n' + steps.join('\n'),
-      detail: detail, result: answer
+      detail: detail, result: answer, graph: { mode: 'quad', a: a, b: b, c: c }
     };
   }
 
@@ -108,7 +108,9 @@
 
   /* ====================== more tools ====================== */
   var PAIRS = [];                      // [persian, english] for static strings of the pages below
-  function S(fa, en_) { PAIRS.push([fa, en_]); return fa; }
+  window.__extraMap = window.__extraMap || {};   // exact Persian -> English, read first by the site-wide translator
+  function S(fa, en_) { PAIRS.push([fa, en_]); window.__extraMap[fa] = en_; return fa; }
+  function T(fa) { return isEn() && window.__extraMap[fa] ? window.__extraMap[fa] : fa; }
   function num(id) { var s = val(id); if (s === '' || s === '-' || s === '.' || s === '-.') return NaN; return Number(s); }
   function isInt(x) { return Number.isInteger(x); }
   function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var r = a % b; a = b; b = r; } return a; }
@@ -166,7 +168,8 @@
     ];
     var text = head + '\n' + body.join('\n');
     if (lines.length) text += '\n' + t('مراحل حل:', 'Steps:') + '\n' + lines.join('\n');
-    return { text: text, detail: '(' + fmt(x1) + ', ' + fmt(y1) + ') ' + t('و', 'and') + ' (' + fmt(x2) + ', ' + fmt(y2) + ')', result: eq };
+    return { text: text, detail: '(' + fmt(x1) + ', ' + fmt(y1) + ') ' + t('و', 'and') + ' (' + fmt(x2) + ', ' + fmt(y2) + ')', result: eq,
+             graph: dx === 0 ? null : { mode: 'line', a: dy / dx, b: y1 - dy / dx * x1 } };
   }
 
   /* ----- simplify a fraction ----- */
@@ -461,8 +464,688 @@
     if (e.target && e.target.id === 'languageToggle') setTimeout(function () { var p = document.getElementById('extraToolPage'); if (p) translateStatic(p); }, 60);
   });
 
+
+  /* ====================== batch 2: volume, trigonometry, matrix, sequences, number words, grapher ====================== */
+
+  /* ----- safe expression parser (no eval): + - * / ^, x, pi, e, sin cos tan asin acos atan sqrt abs ln log exp floor ceil ----- */
+  var FN1 = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt,
+              abs: Math.abs, ln: Math.log, log: function (v) { return Math.log(v) / Math.LN10; }, exp: Math.exp, floor: Math.floor, ceil: Math.ceil };
+  var NAMES = ['asin', 'acos', 'atan', 'sqrt', 'floor', 'ceil', 'sin', 'cos', 'tan', 'abs', 'log', 'exp', 'ln', 'pi', 'x', 'e'];
+  function parseExpr(src) {
+    var s = latinDigits(String(src)).replace(/[\u066B]/g, '.').replace(/\u00D7/g, '*').replace(/\u00F7/g, '/').replace(/[\u2212\u2013]/g, '-')
+      .replace(/\u03C0/g, 'pi').replace(/\u221A/g, 'sqrt').replace(/\s+/g, '').toLowerCase();
+    if (!s) throw new Error('empty');
+    if (s.length > 200 || !/^[0-9a-z+\-*\/^().]*$/.test(s)) throw new Error('chars');
+    var toks = [], i = 0, m;
+    while (i < s.length) {
+      var rest = s.slice(i), c = s.charAt(i);
+      if ((m = /^(\d+\.?\d*|\.\d+)/.exec(rest))) { toks.push({ n: parseFloat(m[1]) }); i += m[1].length; }
+      else if (/[a-z]/.test(c)) {
+        var nm = null;
+        for (var k = 0; k < NAMES.length; k++) if (rest.indexOf(NAMES[k]) === 0) { nm = NAMES[k]; break; }
+        if (!nm) throw new Error('name');
+        toks.push({ id: nm }); i += nm.length;
+      }
+      else if ('+-*/^'.indexOf(c) >= 0) { toks.push({ op: c }); i++; }
+      else if (c === '(' || c === ')') { toks.push({ p: c }); i++; }
+      else throw new Error('char');
+    }
+    var pos = 0;
+    function peek() { return toks[pos]; }
+    function startsOperand(p) { return p.n !== undefined || p.id !== undefined || p.p === '('; }
+    function bin(o, l, r) {
+      return function (x) {
+        var a = l(x), b = r(x);
+        return o === '+' ? a + b : o === '-' ? a - b : o === '*' ? a * b : o === '/' ? a / b : Math.pow(a, b);
+      };
+    }
+    function parseSum() {
+      var l = parseTerm(), p;
+      while ((p = peek()) && (p.op === '+' || p.op === '-')) { pos++; l = bin(p.op, l, parseTerm()); }
+      return l;
+    }
+    function parseTerm() {
+      var l = parseUnary(), p;
+      for (;;) {
+        p = peek();
+        if (p && (p.op === '*' || p.op === '/')) { pos++; l = bin(p.op, l, parseUnary()); }
+        else if (p && startsOperand(p)) { l = bin('*', l, parsePower()); }
+        else break;
+      }
+      return l;
+    }
+    function parseUnary() {
+      var p = peek();
+      if (p && p.op === '-') { pos++; var u = parseUnary(); return function (x) { return -u(x); }; }
+      if (p && p.op === '+') { pos++; return parseUnary(); }
+      return parsePower();
+    }
+    function parsePower() {
+      var base = parsePrimary(), p = peek();
+      if (p && p.op === '^') { pos++; return bin('^', base, parseUnary()); }
+      return base;
+    }
+    function parsePrimary() {
+      var p = toks[pos++];
+      if (!p) throw new Error('end');
+      if (p.n !== undefined) { var nv = p.n; return function () { return nv; }; }
+      if (p.p === '(') {
+        var inner = parseSum(), q = toks[pos++];
+        if (!q || q.p !== ')') throw new Error('paren');
+        return inner;
+      }
+      if (p.id === 'x') return function (x) { return x; };
+      if (p.id === 'pi') return function () { return Math.PI; };
+      if (p.id === 'e') return function () { return Math.E; };
+      if (FN1[p.id]) {
+        var o = toks[pos++];
+        if (!o || o.p !== '(') throw new Error('fn');
+        var arg = parseSum(), cl = toks[pos++];
+        if (!cl || cl.p !== ')') throw new Error('paren');
+        var f = FN1[p.id];
+        return function (x) { return f(arg(x)); };
+      }
+      throw new Error('token');
+    }
+    var fn = parseSum();
+    if (pos < toks.length) throw new Error('extra');
+    return fn;
+  }
+  function cleanZero(x) { return Math.abs(x) < 1e-12 ? 0 : x; }
+
+  /* ----- volume of solids ----- */
+  var VSHAPES = {
+    sphere:   { fa: S('کره', 'Sphere'), f: [['r', S('شعاع', 'Radius')]] },
+    cylinder: { fa: S('استوانه', 'Cylinder'), f: [['r', S('شعاع قاعده', 'Base radius')], ['h', S('ارتفاع', 'Height')]] },
+    cone:     { fa: S('مخروط', 'Cone'), f: [['r', S('شعاع قاعده', 'Base radius')], ['h', S('ارتفاع', 'Height')]] },
+    cube:     { fa: S('مکعب', 'Cube'), f: [['a', S('طول ضلع', 'Side length')]] },
+    cuboid:   { fa: S('مکعب مستطیل', 'Cuboid'), f: [['a', S('طول', 'Length')], ['b', S('عرض', 'Width')], ['h', S('ارتفاع', 'Height')]] },
+    prism:    { fa: S('منشور (مساحت قاعده و ارتفاع)', 'Prism (base area and height)'), f: [['A', S('مساحت قاعده', 'Base area')], ['h', S('ارتفاع', 'Height')]] },
+    pyramid:  { fa: S('هرم (مساحت قاعده و ارتفاع)', 'Pyramid (base area and height)'), f: [['A', S('مساحت قاعده', 'Base area')], ['h', S('ارتفاع', 'Height')]] }
+  };
+  function vFields(kind) {
+    var html = '';
+    VSHAPES[kind].f.forEach(function (p) { html += numField('v_' + p[0], p[1], t('مثلاً 5', 'e.g. 5')); });
+    return html;
+  }
+  function runVolume() {
+    var kind = val('vShape') || 'sphere', sh = VSHAPES[kind], g = {};
+    for (var i = 0; i < sh.f.length; i++) {
+      var k = sh.f[i][0], x = num('v_' + k);
+      if (isNaN(x) || x <= 0) return { text: t('همهٔ اندازه‌ها را به‌صورت عدد مثبت وارد کن.', 'Enter every measurement as a positive number.') };
+      g[k] = x;
+    }
+    var P = Math.PI, vol, sur = null, steps = [], lat = null;
+    switch (kind) {
+      case 'sphere':
+        vol = 4 / 3 * P * Math.pow(g.r, 3); sur = 4 * P * g.r * g.r;
+        steps.push('V = (4/3) × π × r³ = (4/3) × π × ' + fmt(g.r) + '³ = ' + fmt(vol));
+        steps.push(t('مساحت سطح = ', 'Surface area = ') + '4 × π × r² = 4 × π × ' + fmt(g.r) + '² = ' + fmt(sur));
+        break;
+      case 'cylinder':
+        vol = P * g.r * g.r * g.h; lat = 2 * P * g.r * g.h; sur = 2 * P * g.r * (g.r + g.h);
+        steps.push('V = π × r² × h = π × ' + fmt(g.r) + '² × ' + fmt(g.h) + ' = ' + fmt(vol));
+        steps.push(t('مساحت جانبی = ', 'Lateral area = ') + '2 × π × r × h = ' + fmt(lat));
+        steps.push(t('مساحت کل = ', 'Total area = ') + '2 × π × r × (r + h) = ' + fmt(sur));
+        break;
+      case 'cone':
+        var sl = Math.sqrt(g.r * g.r + g.h * g.h);
+        vol = P * g.r * g.r * g.h / 3; lat = P * g.r * sl; sur = P * g.r * (g.r + sl);
+        steps.push('V = (1/3) × π × r² × h = (1/3) × π × ' + fmt(g.r) + '² × ' + fmt(g.h) + ' = ' + fmt(vol));
+        steps.push(t('مولد (خط‌میل) = ', 'Slant height = ') + '√(r² + h²) = ' + fmt(sl));
+        steps.push(t('مساحت جانبی = ', 'Lateral area = ') + 'π × r × l = ' + fmt(lat));
+        steps.push(t('مساحت کل = ', 'Total area = ') + 'π × r × (r + l) = ' + fmt(sur));
+        break;
+      case 'cube':
+        vol = Math.pow(g.a, 3); sur = 6 * g.a * g.a;
+        steps.push('V = a³ = ' + fmt(g.a) + '³ = ' + fmt(vol));
+        steps.push(t('مساحت کل = ', 'Total area = ') + '6 × a² = ' + fmt(sur));
+        break;
+      case 'cuboid':
+        vol = g.a * g.b * g.h; sur = 2 * (g.a * g.b + g.b * g.h + g.a * g.h);
+        steps.push('V = a × b × h = ' + fmt(g.a) + ' × ' + fmt(g.b) + ' × ' + fmt(g.h) + ' = ' + fmt(vol));
+        steps.push(t('مساحت کل = ', 'Total area = ') + '2 × (ab + bh + ah) = ' + fmt(sur));
+        break;
+      case 'prism':
+        vol = g.A * g.h;
+        steps.push('V = ' + t('مساحت قاعده × ارتفاع', 'base area × height') + ' = ' + fmt(g.A) + ' × ' + fmt(g.h) + ' = ' + fmt(vol));
+        break;
+      case 'pyramid':
+        vol = g.A * g.h / 3;
+        steps.push('V = (1/3) × ' + t('مساحت قاعده × ارتفاع', 'base area × height') + ' = (1/3) × ' + fmt(g.A) + ' × ' + fmt(g.h) + ' = ' + fmt(vol));
+        break;
+    }
+    var head = t('حجم ', 'Volume of ') + T(sh.fa) + ': ' + fmt(vol);
+    var text = head + (sur !== null ? '\n' + t('مساحت کل سطح: ', 'Total surface area: ') + fmt(sur) : '') + '\n' + t('مراحل حل:', 'Steps:') + '\n' + steps.join('\n');
+    return { text: text, detail: sh.fa + ' (' + sh.f.map(function (p) { return p[0] + ' = ' + fmt(g[p[0]]); }).join(', ') + ')', result: t('حجم ', 'Volume ') + fmt(vol) };
+  }
+  function mountVolume(page) {
+    var holder = page.querySelector('#vFields'), sel = page.querySelector('#vShape');
+    function render() {
+      holder.innerHTML = vFields(sel.value);
+      translateStatic(holder);
+      holder.querySelectorAll('input').forEach(function (i) { i.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); page.querySelector('#extraRun').click(); } }); });
+    }
+    sel.addEventListener('change', function () { render(); page.querySelector('#extraResult').hidden = true; });
+    render();
+  }
+
+  /* ----- trigonometry ----- */
+  var TRIG_REF = { // exact values for reference angles 0, 30, 45, 60, 90 (degrees): sin, cos, tan, cot, sec, csc
+    0:  ['0', '1', '0', null, '1', null],
+    30: ['1/2', '\u221A3/2', '\u221A3/3', '\u221A3', '2\u221A3/3', '2'],
+    45: ['\u221A2/2', '\u221A2/2', '1', '1', '\u221A2', '\u221A2'],
+    60: ['\u221A3/2', '1/2', '\u221A3', '\u221A3/3', '2', '2\u221A3/3'],
+    90: ['1', '0', null, '0', null, '1']
+  };
+  function gcdInt(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var r = a % b; a = b; b = r; } return a; }
+  function radLabel(deg) {
+    if (deg === 0) return '0';
+    var g = gcdInt(Math.round(deg), 180), n = Math.round(deg) / g, d = 180 / g;
+    var sign = n < 0 ? '\u2212' : '', an = Math.abs(n);
+    return sign + (an === 1 ? '' : an) + '\u03C0' + (d === 1 ? '' : '/' + d);
+  }
+  function runTrig() {
+    var unit = val('tg_unit') || 'deg', raw = val('tg_x');
+    if (!raw) return { text: t('زاویه را وارد کن.', 'Enter an angle.') };
+    var v;
+    try { v = parseExpr(raw)(0); } catch (e) { v = NaN; }
+    if (!isFinite(v)) return { text: t('زاویه را به‌صورت عدد وارد کن (در رادیان می‌توانی pi هم بنویسی، مثلاً pi/6).', 'Enter the angle as a number (in radians you can write pi, e.g. pi/6).') };
+    if (Math.abs(v) > 1e6) return { text: t('عدد خیلی بزرگ است.', 'The number is too large.') };
+    var deg = unit === 'deg' ? v : v * 180 / Math.PI, rad = unit === 'deg' ? v * Math.PI / 180 : v;
+    var lines = [], names = ['sin', 'cos', 'tan', 'cot', 'sec', 'csc'];
+    var intDeg = Math.abs(deg - Math.round(deg)) < 1e-9;
+    var head = (unit === 'deg') ? fmt(deg) + '\u00B0 = ' + (intDeg ? radLabel(deg) + ' rad \u2248 ' : '') + fmt(rad) + ' rad'
+                                : fmt(rad) + ' rad = ' + fmt(deg) + '\u00B0' + (intDeg ? ' = ' + radLabel(deg) : '');
+    var s = Math.sin(rad), c = Math.cos(rad);
+    var vals = [s, c, c === 0 ? NaN : s / c, s === 0 ? NaN : c / s, c === 0 ? NaN : 1 / c, s === 0 ? NaN : 1 / s];
+    var dn = ((deg % 360) + 360) % 360;
+    var rd = Math.round(dn), exact = null, quad = '', refAng = null;
+    if (intDeg && TRIG_REF[rd <= 90 ? rd : (rd <= 180 ? 180 - rd : (rd <= 270 ? rd - 180 : 360 - rd))] !== undefined) {
+      var q = rd === 0 ? 1 : rd <= 90 ? 1 : rd <= 180 ? 2 : rd <= 270 ? 3 : 4;
+      refAng = q === 1 ? rd : q === 2 ? 180 - rd : q === 3 ? rd - 180 : 360 - rd;
+      var ref = TRIG_REF[refAng], sSign = (q <= 2) ? 1 : -1, cSign = (q === 1 || q === 4) ? 1 : -1;
+      var sg = [sSign, cSign, sSign * cSign, sSign * cSign, cSign, sSign];
+      exact = ref.map(function (e, idx) { if (e === null) return null; if (e === '0') return '0'; return (sg[idx] < 0 ? '\u2212' : '') + e; });
+      quad = q;
+    }
+    for (var i = 0; i < 6; i++) {
+      var num_ = cleanZero(vals[i]), shown;
+      if (exact) {
+        if (exact[i] === null) shown = t('تعریف‌نشده', 'undefined');
+        else shown = exact[i] + (exact[i].match(/[\u221A\/]/) ? ' \u2248 ' + fmt(parseFloat(num_.toFixed(6))) : '');
+      } else {
+        shown = (isFinite(vals[i]) && Math.abs(vals[i]) < 1e12) ? fmt(parseFloat(num_.toFixed(6))) : t('تعریف‌نشده', 'undefined');
+      }
+      lines.push(names[i] + '(' + fmt(deg) + '\u00B0) = ' + shown);
+    }
+    var steps = [t('تبدیل: رادیان = درجه \u00D7 \u03C0 \u00F7 180 و درجه = رادیان \u00D7 180 \u00F7 \u03C0', 'Conversion: radians = degrees \u00D7 \u03C0 \u00F7 180 and degrees = radians \u00D7 180 \u00F7 \u03C0')];
+    if (exact) steps.push(t('زاویه در ناحیهٔ ' + quad + ' است و زاویهٔ مرجع آن ' + refAng + '\u00B0 است.', 'The angle lies in quadrant ' + quad + ' and its reference angle is ' + refAng + '\u00B0.'));
+    var text = head + '\n' + lines.join('\n') + '\n' + t('مراحل حل:', 'Steps:') + '\n' + steps.join('\n');
+    return { text: text, detail: fmt(deg) + '\u00B0', result: 'sin = ' + fmt(parseFloat(cleanZero(s).toFixed(6))) + ', cos = ' + fmt(parseFloat(cleanZero(c).toFixed(6))) };
+  }
+
+  /* ----- matrices (exact fractions) ----- */
+  function bgcd(a, b) { if (a < 0n) a = -a; if (b < 0n) b = -b; while (b) { var r = a % b; a = b; b = r; } return a; }
+  function Fr(n, d) {
+    if (d === undefined) d = 1n;
+    if (d === 0n) throw new Error('div0');
+    if (d < 0n) { n = -n; d = -d; }
+    var g = bgcd(n, d); if (g > 1n) { n /= g; d /= g; }
+    return { n: n, d: d };
+  }
+  function fadd(a, b) { return Fr(a.n * b.d + b.n * a.d, a.d * b.d); }
+  function fsub(a, b) { return Fr(a.n * b.d - b.n * a.d, a.d * b.d); }
+  function fmul(a, b) { return Fr(a.n * b.n, a.d * b.d); }
+  function fdiv(a, b) { return Fr(a.n * b.d, a.d * b.n); }
+  function fzero(a) { return a.n === 0n; }
+  function fstr(a) { return (a.d === 1n ? a.n.toString() : a.n + '/' + a.d).replace('-', '\u2212'); }
+  function parseFrac(tok) {
+    var m = /^([+-]?)(\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?))?$/.exec(tok);
+    if (!m) return null;
+    function dec(s) { var p = s.split('.'); return Fr(BigInt(p[0] + (p[1] || '')), BigInt('1' + new Array((p[1] || '').length + 1).join('0'))); }
+    var v = dec(m[2]);
+    if (m[3] !== undefined) { var dv = dec(m[3]); if (fzero(dv)) return null; v = fdiv(v, dv); }
+    return m[1] === '-' ? Fr(-v.n, v.d) : v;
+  }
+  function parseMatrix(id, label) {
+    var lines = areaText(id).split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean);
+    if (!lines.length) throw new Error(t('ماتریس ' + label + ' را وارد کن.', 'Enter matrix ' + label + '.'));
+    if (lines.length > 6) throw new Error(t('حداکثر ۶ سطر پشتیبانی می‌شود.', 'At most 6 rows are supported.'));
+    var rows = lines.map(function (l, i) {
+      var toks = l.split(/[\s,;\u060C]+/).filter(Boolean);
+      return toks.map(function (tk) {
+        var f = parseFrac(tk);
+        if (!f) throw new Error(t('در ماتریس ' + label + '، «' + tk + '» عدد معتبر نیست.', 'In matrix ' + label + ', "' + tk + '" is not a valid number.'));
+        return f;
+      });
+    });
+    var w = rows[0].length;
+    if (w > 6) throw new Error(t('حداکثر ۶ ستون پشتیبانی می‌شود.', 'At most 6 columns are supported.'));
+    rows.forEach(function (r) { if (r.length !== w) throw new Error(t('همهٔ سطرهای ماتریس ' + label + ' باید به یک اندازه باشند.', 'All rows of matrix ' + label + ' must have the same length.')); });
+    return rows;
+  }
+  function mText(m) { return m.map(function (r) { return r.map(fstr).join('\u00A0\u00A0\u00A0'); }).join('\n'); }
+  function det(m) {
+    var n = m.length;
+    if (n === 1) return m[0][0];
+    if (n === 2) return fsub(fmul(m[0][0], m[1][1]), fmul(m[0][1], m[1][0]));
+    var s = Fr(0n);
+    for (var j = 0; j < n; j++) {
+      var minor = m.slice(1).map(function (r) { return r.filter(function (_, c) { return c !== j; }); });
+      var term_ = fmul(m[0][j], det(minor));
+      s = (j % 2 === 0) ? fadd(s, term_) : fsub(s, term_);
+    }
+    return s;
+  }
+  function inverse(m) {
+    var n = m.length, a = m.map(function (r, i) { return r.slice().concat(r.map(function (_, j) { return Fr(i === j ? 1n : 0n); })); });
+    for (var c = 0; c < n; c++) {
+      var p = -1;
+      for (var r = c; r < n; r++) if (!fzero(a[r][c])) { p = r; break; }
+      if (p < 0) return null;
+      var tmp = a[c]; a[c] = a[p]; a[p] = tmp;
+      var pv = a[c][c];
+      a[c] = a[c].map(function (x) { return fdiv(x, pv); });
+      for (var r2 = 0; r2 < n; r2++) {
+        if (r2 === c || fzero(a[r2][c])) continue;
+        var f = a[r2][c];
+        a[r2] = a[r2].map(function (x, k) { return fsub(x, fmul(f, a[c][k])); });
+      }
+    }
+    return a.map(function (r) { return r.slice(n); });
+  }
+  function runMatrix() {
+    var op = val('mx_op') || 'add', A, B = null;
+    try {
+      A = parseMatrix('mx_a', 'A');
+      if (op === 'add' || op === 'sub' || op === 'mul') B = parseMatrix('mx_b', 'B');
+    } catch (e) { return { text: e.message }; }
+    var ra = A.length, ca = A[0].length, out, title, steps = [];
+    try {
+      if (op === 'add' || op === 'sub') {
+        if (B.length !== ra || B[0].length !== ca) return { text: t('برای جمع و تفریق، دو ماتریس باید هم‌اندازه باشند.', 'For addition and subtraction the matrices must have the same size.') };
+        out = A.map(function (r, i) { return r.map(function (x, j) { return op === 'add' ? fadd(x, B[i][j]) : fsub(x, B[i][j]); }); });
+        title = op === 'add' ? 'A + B' : 'A \u2212 B';
+        steps.push(t('عنصرهای هم‌جای دو ماتریس را ' + (op === 'add' ? 'جمع' : 'تفریق') + ' می‌کنیم.', 'We ' + (op === 'add' ? 'add' : 'subtract') + ' the entries in the same positions.'));
+        steps.push('c\u2081\u2081 = ' + fstr(A[0][0]) + (op === 'add' ? ' + ' : ' \u2212 ') + fstr(B[0][0]) + ' = ' + fstr(out[0][0]));
+      } else if (op === 'mul') {
+        if (ca !== B.length) return { text: t('برای ضرب، تعداد ستون‌های A باید با تعداد سطرهای B برابر باشد.', 'For multiplication the number of columns of A must equal the number of rows of B.') };
+        out = A.map(function (r, i) { return B[0].map(function (_, j) { var s = Fr(0n); for (var k = 0; k < ca; k++) s = fadd(s, fmul(A[i][k], B[k][j])); return s; }); });
+        title = 'A \u00D7 B';
+        steps.push(t('عنصر سطر i و ستون j برابر جمع حاصل‌ضرب‌های سطر i از A در ستون j از B است.', 'Entry (i, j) is the sum of products of row i of A with column j of B.'));
+        var parts = []; for (var k = 0; k < ca; k++) parts.push(fstr(A[0][k]) + '\u00D7' + fstr(B[k][0]));
+        steps.push('c\u2081\u2081 = ' + parts.join(' + ') + ' = ' + fstr(out[0][0]));
+      } else if (op === 'trans') {
+        out = A[0].map(function (_, j) { return A.map(function (r) { return r[j]; }); });
+        title = 'A\u1D40';
+        steps.push(t('سطرها و ستون‌ها جابه‌جا می‌شوند.', 'Rows and columns are swapped.'));
+      } else {
+        if (ra !== ca) return { text: t('دترمینان و وارون فقط برای ماتریس مربعی تعریف می‌شود.', 'The determinant and inverse are defined only for square matrices.') };
+        var d = det(A);
+        if (ra === 2) steps.push('det = ad \u2212 bc = ' + fstr(A[0][0]) + '\u00D7' + fstr(A[1][1]) + ' \u2212 ' + fstr(A[0][1]) + '\u00D7' + fstr(A[1][0]) + ' = ' + fstr(d));
+        else if (ra === 3) {
+          steps.push(t('بسط روی سطر اول:', 'Expansion along the first row:'));
+          for (var j = 0; j < 3; j++) {
+            var mi = A.slice(1).map(function (r) { return r.filter(function (_, c) { return c !== j; }); });
+            steps.push((j % 2 ? '\u2212 ' : '+ ') + fstr(A[0][j]) + ' \u00D7 (' + fstr(det(mi)) + ')');
+          }
+          steps.push('det = ' + fstr(d));
+        } else steps.push(t('با بسط لاپلاس محاسبه شد.', 'Computed by Laplace expansion.'));
+        if (op === 'det') return { text: t('دترمینان A = ', 'det(A) = ') + fstr(d) + '\n' + t('مراحل حل:', 'Steps:') + '\n' + steps.join('\n'), detail: 'det(A)', result: fstr(d) };
+        if (fzero(d)) return { text: t('دترمینان صفر است، پس ماتریس وارون ندارد.', 'The determinant is zero, so the matrix has no inverse.') + '\n' + t('مراحل حل:', 'Steps:') + '\n' + steps.join('\n') };
+        out = inverse(A); title = 'A\u207B\u00B9';
+        steps.push(t('وارون با روش گاوس\u2013جردن به‌دست آمد.', 'The inverse was found with Gauss\u2013Jordan elimination.'));
+      }
+    } catch (e) { return { text: t('محاسبه ممکن نشد.', 'The calculation could not be done.') }; }
+    return { text: title + ' =\n' + mText(out) + '\n' + t('مراحل حل:', 'Steps:') + '\n' + steps.join('\n'), detail: title, result: out.map(function (r) { return r.map(fstr).join(' '); }).join(' ; ') };
+  }
+  function mountMatrix(page) {
+    var sel = page.querySelector('#mx_op'), bw = page.querySelector('#mx_bwrap');
+    function upd() { bw.hidden = !(sel.value === 'add' || sel.value === 'sub' || sel.value === 'mul'); }
+    sel.addEventListener('change', function () { upd(); page.querySelector('#extraResult').hidden = true; });
+    upd();
+  }
+
+  /* ----- arithmetic and geometric sequences ----- */
+  function bigStr(x) {
+    if (typeof x === 'bigint') {
+      var s = x.toString(), sg = '';
+      if (s.charAt(0) === '-') { sg = '\u2212'; s = s.slice(1); }
+      if (s.length > 30) return sg + s.charAt(0) + '.' + s.slice(1, 7) + '\u00D710^' + (s.length - 1);
+      return sg + s;
+    }
+    return fmt(x);
+  }
+  function runSeq() {
+    var kind = val('sq_kind') || 'arith', a1 = num('sq_a'), r = num('sq_r'), n = num('sq_n');
+    if (isNaN(a1) || isNaN(r) || isNaN(n)) return { text: MISSING() };
+    if (!isInt(n) || n < 1 || n > 1000) return { text: t('n باید عدد صحیح بین ۱ و ۱۰۰۰ باشد.', 'n must be a whole number between 1 and 1000.') };
+    var allInt = isInt(a1) && isInt(r) && Math.abs(a1) < 1e15 && Math.abs(r) < 1e6;
+    var A = allInt ? BigInt(a1) : a1, R = allInt ? BigInt(r) : r, N = allInt ? BigInt(n) : n, one = allInt ? 1n : 1, zero = allInt ? 0n : 0, two = allInt ? 2n : 2;
+    var an, sn, lines = [], steps = [], name = kind === 'arith' ? 'd' : 'r';
+    var list = [], cur = A;
+    for (var i = 0; i < Math.min(n, 10); i++) { list.push(bigStr(cur)); cur = kind === 'arith' ? cur + R : cur * R; }
+    if (kind === 'arith') {
+      an = A + (N - one) * R; sn = N * (two * A + (N - one) * R);
+      if (allInt) sn = sn / 2n; else sn = sn / 2;
+      steps.push('a\u2099 = a\u2081 + (n \u2212 1) \u00D7 d = ' + bigStr(A) + ' + (' + n + ' \u2212 1) \u00D7 ' + (r < 0 ? '(' + bigStr(R) + ')' : bigStr(R)) + ' = ' + bigStr(an));
+      steps.push('S\u2099 = n \u00D7 (a\u2081 + a\u2099) \u00F7 2 = ' + n + ' \u00D7 (' + bigStr(A) + ' + ' + (an < 0 ? '(' + bigStr(an) + ')' : bigStr(an)) + ') \u00F7 2 = ' + bigStr(sn));
+    } else {
+      if (allInt) { var pw = R ** (N - 1n); an = A * pw; } else an = a1 * Math.pow(r, n - 1);
+      if (r === 1) sn = allInt ? N * A : n * a1;
+      else if (allInt) sn = A * (R ** N - 1n) / (R - 1n); else sn = a1 * (Math.pow(r, n) - 1) / (r - 1);
+      steps.push('a\u2099 = a\u2081 \u00D7 r\u207F\u207B\u00B9 = ' + bigStr(A) + ' \u00D7 ' + (r < 0 ? '(' + bigStr(R) + ')' : bigStr(R)) + '^' + (n - 1) + ' = ' + bigStr(an));
+      steps.push(r === 1 ? 'S\u2099 = n \u00D7 a\u2081 = ' + bigStr(sn) : 'S\u2099 = a\u2081 \u00D7 (r\u207F \u2212 1) \u00F7 (r \u2212 1) = ' + bigStr(sn));
+      if (Math.abs(r) < 1) steps.push(t('چون |r| < 1، مجموع بی‌نهایت جمله برابر a\u2081 \u00F7 (1 \u2212 r) = ', 'Since |r| < 1, the sum of infinitely many terms is a\u2081 \u00F7 (1 \u2212 r) = ') + fmt(a1 / (1 - r)));
+    }
+    if (typeof an === 'number' && !isFinite(an)) return { text: t('عدد خیلی بزرگ می‌شود؛ مقدارهای کوچک‌تری انتخاب کن.', 'The number gets too large; choose smaller values.') };
+    var head = t('جملهٔ n ام: ', 'Term n: ') + bigStr(an) + '\n' + t('مجموع n جملهٔ اول: ', 'Sum of the first n terms: ') + bigStr(sn);
+    var text = head + '\n' + t('چند جملهٔ اول: ', 'First terms: ') + list.join(t('، ', ', ')) + (n > 10 ? ' ...' : '') + '\n' + t('مراحل حل:', 'Steps:') + '\n' + steps.join('\n');
+    return { text: text, detail: (kind === 'arith' ? t('حسابی', 'arithmetic') : t('هندسی', 'geometric')) + ': a\u2081 = ' + bigStr(A) + ', ' + name + ' = ' + bigStr(R) + ', n = ' + n, result: 'a\u2099 = ' + bigStr(an) + ', S\u2099 = ' + bigStr(sn) };
+  }
+
+  /* ----- number to words (Persian / English) and Roman numerals ----- */
+  var FA_ONES = ['', '\u06CC\u06A9', '\u062F\u0648', '\u0633\u0647', '\u0686\u0647\u0627\u0631', '\u067E\u0646\u062C', '\u0634\u0634', '\u0647\u0641\u062A', '\u0647\u0634\u062A', '\u0646\u0647', '\u062F\u0647', '\u06CC\u0627\u0632\u062F\u0647', '\u062F\u0648\u0627\u0632\u062F\u0647', '\u0633\u06CC\u0632\u062F\u0647', '\u0686\u0647\u0627\u0631\u062F\u0647', '\u067E\u0627\u0646\u0632\u062F\u0647', '\u0634\u0627\u0646\u0632\u062F\u0647', '\u0647\u062C\u062F\u0647', '\u0647\u062C\u062F\u0647', '\u0646\u0648\u0632\u062F\u0647'];
+  FA_ONES[17] = '\u0647\u0641\u062F\u0647'; FA_ONES[18] = '\u0647\u062C\u062F\u0647';
+  var FA_TENS = ['', '', '\u0628\u06CC\u0633\u062A', '\u0633\u06CC', '\u0686\u0647\u0644', '\u067E\u0646\u062C\u0627\u0647', '\u0634\u0635\u062A', '\u0647\u0641\u062A\u0627\u062F', '\u0647\u0634\u062A\u0627\u062F', '\u0646\u0648\u062F'];
+  var FA_HUND = ['', '\u0635\u062F', '\u062F\u0648\u06CC\u0633\u062A', '\u0633\u06CC\u0635\u062F', '\u0686\u0647\u0627\u0631\u0635\u062F', '\u067E\u0627\u0646\u0635\u062F', '\u0634\u0634\u0635\u062F', '\u0647\u0641\u062A\u0635\u062F', '\u0647\u0634\u062A\u0635\u062F', '\u0646\u0647\u0635\u062F'];
+  var FA_SCALE = ['', '\u0647\u0632\u0627\u0631', '\u0645\u06CC\u0644\u06CC\u0648\u0646', '\u0645\u06CC\u0644\u06CC\u0627\u0631\u062F', '\u062A\u0631\u06CC\u0644\u06CC\u0648\u0646', '\u06A9\u0648\u0627\u062F\u0631\u06CC\u0644\u06CC\u0648\u0646'];
+  var AND_FA = ' \u0648 ';
+  function fa3(n) {
+    var p = [], h = Math.floor(n / 100), r = n % 100;
+    if (h) p.push(FA_HUND[h]);
+    if (r) { if (r < 20) p.push(FA_ONES[r]); else { p.push(FA_TENS[Math.floor(r / 10)]); if (r % 10) p.push(FA_ONES[r % 10]); } }
+    return p.join(AND_FA);
+  }
+  function groups3(bi) { var g = []; while (bi > 0n) { g.push(Number(bi % 1000n)); bi /= 1000n; } return g; }
+  function faWords(bi) {
+    if (bi === 0n) return '\u0635\u0641\u0631';
+    var g = groups3(bi), parts = [];
+    for (var i = g.length - 1; i >= 0; i--) if (g[i]) parts.push(fa3(g[i]) + (i ? ' ' + FA_SCALE[i] : ''));
+    return parts.join(AND_FA);
+  }
+  var EN_ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+  var EN_TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  var EN_SCALE = ['', 'thousand', 'million', 'billion', 'trillion', 'quadrillion'];
+  function en3(n) {
+    var p = [], h = Math.floor(n / 100), r = n % 100;
+    if (h) p.push(EN_ONES[h] + ' hundred');
+    if (r) p.push(r < 20 ? EN_ONES[r] : EN_TENS[Math.floor(r / 10)] + (r % 10 ? '-' + EN_ONES[r % 10] : ''));
+    return p.join(' ');
+  }
+  function enWords(bi) {
+    if (bi === 0n) return 'zero';
+    var g = groups3(bi), parts = [];
+    for (var i = g.length - 1; i >= 0; i--) if (g[i]) parts.push(en3(g[i]) + (i ? ' ' + EN_SCALE[i] : ''));
+    return parts.join(' ');
+  }
+  var ROMAN = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  function toRoman(n) { var s = ''; ROMAN.forEach(function (p) { while (n >= p[0]) { s += p[1]; n -= p[0]; } }); return s; }
+  function fromRoman(s) {
+    var v = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 }, total = 0;
+    for (var i = 0; i < s.length; i++) { var a = v[s[i]], b = v[s[i + 1]]; total += (b && a < b) ? -a : a; }
+    return total;
+  }
+  function groupDigits(bi) { return bi.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function runWords() {
+    var raw = latinDigits(cleanNum(val('nw_x'))).replace(/[\s,\u060C]+/g, ''), unit = val('nw_unit') || 'none';
+    if (!raw) return { text: t('یک عدد یا عدد رومی وارد کن.', 'Enter a number or a Roman numeral.') };
+    var bi, fromRom = false;
+    if (/^[ivxlcdm]+$/i.test(raw)) {
+      var up = raw.toUpperCase(), nv = fromRoman(up);
+      if (nv < 1 || nv > 3999 || toRoman(nv) !== up) return { text: t('این عدد رومی معتبر نیست (شکل استاندارد تا ۳۹۹۹).', 'This is not a valid Roman numeral (standard form up to 3999).') };
+      bi = BigInt(nv); fromRom = up;
+    } else {
+      if (!/^-?\d+$/.test(raw)) return { text: t('فقط عدد صحیح وارد کن (بدون اعشار).', 'Enter a whole number only (no decimals).') };
+      if (raw.replace('-', '').length > 18) return { text: t('عدد بیش از ۱۸ رقم پشتیبانی نمی‌شود.', 'Numbers above 18 digits are not supported.') };
+      bi = BigInt(raw);
+    }
+    var neg = bi < 0n, abs = neg ? -bi : bi;
+    var faU = unit === 'toman' ? ' \u062A\u0648\u0645\u0627\u0646' : unit === 'rial' ? ' \u0631\u06CC\u0627\u0644' : '';
+    var enU = unit === 'toman' ? ' tomans' : unit === 'rial' ? ' rials' : '';
+    var lines = [];
+    if (fromRom) lines.push(t('عدد رومی ', 'Roman numeral ') + fromRom + ' = ' + abs.toString());
+    lines.push(t('به حروف: ', 'In Persian: ') + (neg ? '\u0645\u0646\u0641\u06CC ' : '') + faWords(abs) + faU);
+    lines.push(t('به انگلیسی: ', 'In English: ') + (neg ? 'minus ' : '') + enWords(abs) + enU);
+    lines.push(t('با جداکنندهٔ هزارگان: ', 'With thousands separators: ') + (neg ? '\u2212' : '') + groupDigits(abs));
+    if (!neg && abs >= 1n && abs <= 3999n) lines.push(t('عدد رومی: ', 'Roman numeral: ') + toRoman(Number(abs)));
+    else if (!fromRom) lines.push(t('عدد رومی: فقط برای ۱ تا ۳۹۹۹ تعریف می‌شود.', 'Roman numeral: defined only for 1 to 3999.'));
+    return { text: lines.join('\n'), detail: raw, result: (neg ? '\u0645\u0646\u0641\u06CC ' : '') + faWords(abs) + faU };
+  }
+
+  /* ----- function grapher (canvas, no library) ----- */
+  function graphState() {
+    var mode = val('gr_mode') || 'line';
+    var a = num('gr_a'), b = num('gr_b'), c = num('gr_c');
+    return { mode: mode, a: isNaN(a) ? 0 : a, b: isNaN(b) ? 0 : b, c: isNaN(c) ? 0 : c, expr: val('gr_f') };
+  }
+  function graphFn(st) {
+    if (st.mode === 'line') return function (x) { return st.a * x + st.b; };
+    if (st.mode === 'quad') return function (x) { return st.a * x * x + st.b * x + st.c; };
+    return parseExpr(st.expr);
+  }
+  function runGraph() {
+    var st = graphState(), lines = [], steps = [];
+    if (st.mode === 'line') {
+      lines.push('y = ' + fmt(st.a) + 'x ' + (st.b < 0 ? '\u2212 ' + fmt(-st.b) : '+ ' + fmt(st.b)));
+      lines.push(t('شیب: ', 'Slope: ') + fmt(st.a));
+      lines.push(t('عرض از مبدأ: ', 'y-intercept: ') + fmt(st.b));
+      lines.push(t('طول از مبدأ: ', 'x-intercept: ') + (st.a === 0 ? (st.b === 0 ? t('خط روی محور x است', 'the line is the x-axis') : t('ندارد', 'none')) : fmt(-st.b / st.a)));
+    } else if (st.mode === 'quad') {
+      if (st.a === 0) return { text: t('ضریب a نباید صفر باشد؛ با a = 0 نمودار یک خط است.', 'The coefficient a cannot be zero; with a = 0 the graph is a line.') };
+      var d = st.b * st.b - 4 * st.a * st.c, vx = -st.b / (2 * st.a), vy = st.a * vx * vx + st.b * vx + st.c;
+      lines.push('y = ' + fmt(st.a) + 'x\u00B2 ' + (st.b < 0 ? '\u2212 ' + fmt(-st.b) : '+ ' + fmt(st.b)) + 'x ' + (st.c < 0 ? '\u2212 ' + fmt(-st.c) : '+ ' + fmt(st.c)));
+      lines.push(t('رأس سهمی: ', 'Vertex: ') + '(' + fmt(vx) + ', ' + fmt(vy) + ')');
+      lines.push(t('جهت: ', 'Opens: ') + (st.a > 0 ? t('رو به بالا', 'upwards') : t('رو به پایین', 'downwards')));
+      lines.push(t('برخورد با محور y: ', 'y-intercept: ') + fmt(st.c));
+      if (d > 0) lines.push(t('ریشه‌ها: ', 'Roots: ') + 'x\u2081 = ' + fmt((-st.b + Math.sqrt(d)) / (2 * st.a)) + ', x\u2082 = ' + fmt((-st.b - Math.sqrt(d)) / (2 * st.a)));
+      else if (d === 0) lines.push(t('ریشهٔ مضاعف: ', 'Repeated root: ') + 'x = ' + fmt(vx));
+      else lines.push(t('ریشهٔ حقیقی ندارد (سهمی محور x را قطع نمی‌کند).', 'No real roots (the parabola does not cross the x-axis).'));
+    } else {
+      var f;
+      try { f = parseExpr(st.expr); } catch (e) { return { text: t('عبارت را درست وارد کن؛ مثلاً x^2 - 3x + 1 یا sin(x).', 'Enter a valid expression, e.g. x^2 - 3x + 1 or sin(x).') }; }
+      lines.push('f(x) = ' + st.expr.replace(/\s+/g, ' '));
+      [-2, -1, 0, 1, 2].forEach(function (x) { var y = f(x); lines.push('f(' + fmt(x) + ') = ' + (isFinite(y) ? fmt(parseFloat(y.toFixed(6))) : t('تعریف‌نشده', 'undefined'))); });
+    }
+    steps.push(t('نمودار را با لمس یا ماوس جابه‌جا و با دو انگشت یا چرخ ماوس بزرگ و کوچک کن.', 'Drag the graph with touch or mouse and zoom with two fingers or the mouse wheel.'));
+    return { text: lines.join('\n') + '\n' + steps.join('\n'), detail: lines[0], result: lines[0] };
+  }
+  function mountGrapher(page) {
+    var canvas = page.querySelector('#gr_canvas'), ctx = canvas.getContext('2d');
+    var view = { cx: 0, cy: 0, k: 32 }, fnCache = null, fnKey = '';
+    function getFn() {
+      var st = graphState(), key = st.mode + '|' + st.a + '|' + st.b + '|' + st.c + '|' + st.expr;
+      if (key !== fnKey) { fnKey = key; try { fnCache = graphFn(st); } catch (e) { fnCache = null; } }
+      return { f: fnCache, st: st };
+    }
+    function css(name, fb) { var v = getComputedStyle(document.body).getPropertyValue(name).trim(); return v || fb; }
+    function niceStep(px) {
+      var raw = 56 / px, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+      return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+    }
+    function draw() {
+      var dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
+      if (!W || !H) return;
+      if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.direction = 'ltr';
+      var bg = css('--surface', '#fff'), line = css('--line', '#dfe5f3'), txt = css('--text', '#14203a'), mut = css('--muted', '#475572'), pr = css('--primary', '#4f46e5');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+      function sx(x) { return W / 2 + (x - view.cx) * view.k; }
+      function sy(y) { return H / 2 - (y - view.cy) * view.k; }
+      var step = niceStep(view.k), x0 = view.cx - W / 2 / view.k, x1 = view.cx + W / 2 / view.k, y0 = view.cy - H / 2 / view.k, y1 = view.cy + H / 2 / view.k;
+      ctx.lineWidth = 1; ctx.strokeStyle = line; ctx.fillStyle = mut; ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+      var i, v;
+      for (i = Math.ceil(x0 / step); i * step <= x1; i++) { v = i * step; ctx.beginPath(); ctx.moveTo(Math.round(sx(v)) + .5, 0); ctx.lineTo(Math.round(sx(v)) + .5, H); ctx.stroke(); }
+      for (i = Math.ceil(y0 / step); i * step <= y1; i++) { v = i * step; ctx.beginPath(); ctx.moveTo(0, Math.round(sy(v)) + .5); ctx.lineTo(W, Math.round(sy(v)) + .5); ctx.stroke(); }
+      var ax = Math.min(Math.max(sx(0), 0), W), ay = Math.min(Math.max(sy(0), 0), H);
+      ctx.strokeStyle = txt; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(0, ay); ctx.lineTo(W, ay); ctx.moveTo(ax, 0); ctx.lineTo(ax, H); ctx.stroke();
+      ctx.fillStyle = mut;
+      var lab = function (n) { return String(parseFloat(n.toPrecision(6))); };
+      for (i = Math.ceil(x0 / step); i * step <= x1; i++) { v = i * step; if (Math.abs(v) < step / 2) continue; ctx.textAlign = 'center'; ctx.fillText(lab(v), sx(v), Math.min(ay + 14, H - 3)); }
+      ctx.textAlign = ax > W - 34 ? 'right' : 'left';
+      for (i = Math.ceil(y0 / step); i * step <= y1; i++) { v = i * step; if (Math.abs(v) < step / 2) continue; ctx.fillText(lab(v), ax > W - 34 ? ax - 5 : ax + 5, sy(v) + 4); }
+      var g = getFn();
+      if (g.f) {
+        ctx.strokeStyle = pr; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.beginPath();
+        var started = false, prevY = null;
+        for (var px = 0; px <= W; px += 1) {
+          var x = view.cx + (px - W / 2) / view.k, y = g.f(x);
+          if (!isFinite(y) || Math.abs(y) > 1e7) { started = false; prevY = null; continue; }
+          var py = sy(y);
+          if (started && prevY !== null && Math.abs(py - prevY) > H * 3) started = false;
+          if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+          prevY = py;
+        }
+        ctx.stroke();
+        var dots = [];
+        if (g.st.mode === 'line') { dots.push([0, g.st.b]); if (g.st.a !== 0) dots.push([-g.st.b / g.st.a, 0]); }
+        else if (g.st.mode === 'quad' && g.st.a !== 0) {
+          var dd = g.st.b * g.st.b - 4 * g.st.a * g.st.c, vx = -g.st.b / (2 * g.st.a);
+          dots.push([vx, g.f(vx)], [0, g.st.c]);
+          if (dd >= 0) { dots.push([(-g.st.b + Math.sqrt(dd)) / (2 * g.st.a), 0]); if (dd > 0) dots.push([(-g.st.b - Math.sqrt(dd)) / (2 * g.st.a), 0]); }
+        }
+        ctx.fillStyle = css('--primary-2', '#0ea5e9');
+        dots.forEach(function (d) { ctx.beginPath(); ctx.arc(sx(d[0]), sy(d[1]), 4.5, 0, 6.2832); ctx.fill(); });
+      }
+    }
+    function zoomAt(px, py, factor) {
+      var W = canvas.clientWidth, H = canvas.clientHeight, nk = Math.min(4000, Math.max(2, view.k * factor)), f = nk / view.k;
+      var mx = view.cx + (px - W / 2) / view.k, my = view.cy - (py - H / 2) / view.k;
+      view.k = nk; view.cx = mx - (px - W / 2) / nk; view.cy = my + (py - H / 2) / nk;
+      draw();
+    }
+    var pts = {}, lastDist = null;
+    function count() { return Object.keys(pts).length; }
+    canvas.addEventListener('pointerdown', function (e) { try { canvas.setPointerCapture(e.pointerId); } catch (x) {} pts[e.pointerId] = { x: e.offsetX, y: e.offsetY }; lastDist = null; });
+    canvas.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId]) return;
+      var old = pts[e.pointerId], cur = { x: e.offsetX, y: e.offsetY };
+      if (count() === 1) { view.cx -= (cur.x - old.x) / view.k; view.cy += (cur.y - old.y) / view.k; pts[e.pointerId] = cur; draw(); }
+      else if (count() === 2) {
+        pts[e.pointerId] = cur;
+        var ids = Object.keys(pts), p1 = pts[ids[0]], p2 = pts[ids[1]], dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+        if (lastDist) zoomAt((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, dist / lastDist);
+        lastDist = dist;
+      }
+    });
+    function up(e) { delete pts[e.pointerId]; lastDist = null; }
+    canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('pointerleave', up);
+    canvas.addEventListener('wheel', function (e) { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, Math.pow(1.0015, -e.deltaY)); }, { passive: false });
+    function reset() { view.cx = 0; view.cy = 0; view.k = 32; draw(); }
+    page.querySelector('#gr_zin').onclick = function () { zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, 1.4); };
+    page.querySelector('#gr_zout').onclick = function () { zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, 1 / 1.4); };
+    page.querySelector('#gr_reset').onclick = reset;
+    var modeSel = page.querySelector('#gr_mode');
+    function layout() {
+      var m = modeSel.value;
+      page.querySelector('#gr_cwrap').hidden = (m !== 'quad');
+      page.querySelector('#gr_abwrap').hidden = (m === 'custom');
+      page.querySelector('#gr_fwrap').hidden = (m !== 'custom');
+      page.querySelector('#gr_alabel').textContent = m === 'quad' ? 'a (x\u00B2)' : t('a (شیب)', 'a (slope)');
+      page.querySelector('#gr_blabel').textContent = m === 'quad' ? 'b (x)' : t('b (عرض از مبدأ)', 'b (y-intercept)');
+      draw();
+    }
+    modeSel.addEventListener('change', function () { layout(); page.querySelector('#extraResult').hidden = true; });
+    ['a', 'b', 'c'].forEach(function (k) {
+      var n = page.querySelector('#gr_' + k), s = page.querySelector('#gr_s' + k);
+      s.addEventListener('input', function () { n.value = s.value; draw(); });
+      n.addEventListener('input', function () { var v = Number(latinDigits(n.value)); if (isFinite(v)) s.value = Math.max(-10, Math.min(10, v)); draw(); });
+    });
+    page.querySelector('#gr_f').addEventListener('input', draw);
+    // values coming from the "show graph" button of other tools
+    try {
+      var q = new URLSearchParams(location.search), md = q.get('mode');
+      if (md === 'line' || md === 'quad') {
+        modeSel.value = md;
+        ['a', 'b', 'c'].forEach(function (k) {
+          var raw = q.get(k), v = raw === null ? NaN : Number(raw);
+          if (isFinite(v) && Math.abs(v) < 1e9) { page.querySelector('#gr_' + k).value = v; page.querySelector('#gr_s' + k).value = Math.max(-10, Math.min(10, v)); }
+        });
+      }
+    } catch (e) {}
+    window.addEventListener('resize', draw);
+    document.addEventListener('click', function (e) { if (e.target && (e.target.id === 'themeButton' || e.target.id === 'languageToggle')) setTimeout(function () { layout(); }, 80); });
+    layout();
+    setTimeout(draw, 50);
+  }
+  function graphField(k, label, def, extraId) {
+    return '<div id="gr_' + (extraId || k + 'wrap') + '"><label id="gr_' + k + 'label">' + label + '</label>' +
+      '<input id="gr_' + k + '" type="text" inputmode="decimal" autocomplete="off" data-digits="number" value="' + def + '">' +
+      '<input id="gr_s' + k + '" type="range" min="-10" max="10" step="0.1" value="' + def + '" aria-label="' + k + '" style="width:100%;margin:2px 0 10px;direction:ltr"></div>';
+  }
+
   var TOOLS = {
 
+    volume: {
+      title: S('حجم اشکال', 'Volume of Solids'),
+      desc: S('حجم اشکال چطور حساب می‌شود؟', 'How is the volume of a solid computed?'),
+      help: S('شکل را انتخاب کن و اندازه‌ها را وارد کن. حجم کره (4/3)πr³، استوانه πr²h، مخروط (1/3)πr²h و مکعب مستطیل abh است؛ حجم منشور برابر مساحت قاعده × ارتفاع و حجم هرم یک‌سوم آن است.',
+              'Choose a shape and enter the measurements. A sphere has volume (4/3)πr³, a cylinder πr²h, a cone (1/3)πr²h and a cuboid abh; a prism is base area × height and a pyramid is one third of that.'),
+      fields: '<label>' + S('شکل', 'Shape') + '</label><select id="vShape">' + Object.keys(VSHAPES).map(function (k) { return '<option value="' + k + '">' + VSHAPES[k].fa + '</option>'; }).join('') + '</select><div id="vFields"></div>',
+      button: S('محاسبه حجم', 'Calculate volume'),
+      run: runVolume,
+      mount: mountVolume
+    },
+    trig: {
+      title: S('مثلثات', 'Trigonometry'),
+      desc: S('سینوس و کسینوس چطور حساب می‌شوند؟', 'How are sine and cosine computed?'),
+      help: S('زاویه را به درجه یا رادیان وارد کن. در رادیان می‌توانی pi هم بنویسی، مثلاً pi/6. برای زاویه‌های ویژه (مضرب ۳۰ و ۴۵ درجه) مقدار دقیق هم نشان داده می‌شود.',
+              'Enter the angle in degrees or radians. In radians you can write pi, e.g. pi/6. For special angles (multiples of 30 and 45 degrees) the exact value is shown too.'),
+      fields: '<label>' + S('واحد زاویه', 'Angle unit') + '</label><select id="tg_unit"><option value="deg">' + S('درجه', 'Degrees') + '</option><option value="rad">' + S('رادیان', 'Radians') + '</option></select>' +
+              '<label>' + S('زاویه', 'Angle') + '</label><input id="tg_x" type="text" inputmode="text" autocomplete="off" data-digits="text" placeholder="' + S('مثلاً 30 یا pi/6', 'e.g. 30 or pi/6') + '">',
+      button: S('محاسبه', 'Calculate'),
+      run: runTrig
+    },
+    matrix: {
+      title: S('ماتریس', 'Matrix Calculator'),
+      desc: S('عمل‌های ماتریسی چطور انجام می‌شوند؟', 'How are matrix operations done?'),
+      help: S('هر سطر ماتریس را در یک خط بنویس و عددها را با فاصله یا ویرگول جدا کن (کسر مثل 1/2 هم مجاز است). نتیجه به‌صورت کسر دقیق نمایش داده می‌شود. حداکثر اندازه ۶ در ۶ است.',
+              'Write each row of the matrix on its own line and separate the numbers with spaces or commas (fractions like 1/2 are allowed). Results are shown as exact fractions. The maximum size is 6 by 6.'),
+      fields: '<label>' + S('عمل', 'Operation') + '</label><select id="mx_op"><option value="add">' + S('جمع A + B', 'Addition A + B') + '</option><option value="sub">' + S('تفریق A − B', 'Subtraction A − B') + '</option><option value="mul">' + S('ضرب A × B', 'Multiplication A × B') + '</option><option value="det">' + S('دترمینان A', 'Determinant of A') + '</option><option value="inv">' + S('وارون A', 'Inverse of A') + '</option><option value="trans">' + S('ترانهادهٔ A', 'Transpose of A') + '</option></select>' +
+              areaField('mx_a', S('ماتریس A (هر سطر یک خط)', 'Matrix A (one row per line)'), S('مثلاً:\n1 2\n3 4', 'e.g.\n1 2\n3 4')) +
+              '<div id="mx_bwrap">' + areaField('mx_b', S('ماتریس B (هر سطر یک خط)', 'Matrix B (one row per line)'), S('مثلاً:\n5 6\n7 8', 'e.g.\n5 6\n7 8')) + '</div>',
+      button: S('محاسبه', 'Calculate'),
+      run: runMatrix,
+      mount: mountMatrix
+    },
+    seq: {
+      title: S('دنبالهٔ حسابی و هندسی', 'Arithmetic and Geometric Sequences'),
+      desc: S('جملهٔ n ام و مجموع دنباله چطور حساب می‌شود؟', 'How are the nth term and the sum computed?'),
+      help: S('در دنبالهٔ حسابی جملهٔ n ام aₙ = a₁ + (n − 1)d و مجموع Sₙ = n(a₁ + aₙ)/2 است. در دنبالهٔ هندسی aₙ = a₁ × rⁿ⁻¹ و Sₙ = a₁(rⁿ − 1)/(r − 1) است.',
+              'In an arithmetic sequence the nth term is aₙ = a₁ + (n − 1)d and the sum is Sₙ = n(a₁ + aₙ)/2. In a geometric sequence aₙ = a₁ × rⁿ⁻¹ and Sₙ = a₁(rⁿ − 1)/(r − 1).'),
+      fields: '<label>' + S('نوع دنباله', 'Type of sequence') + '</label><select id="sq_kind"><option value="arith">' + S('حسابی', 'Arithmetic') + '</option><option value="geom">' + S('هندسی', 'Geometric') + '</option></select>' +
+              numField('sq_a', S('جملهٔ اول (a₁)', 'First term (a₁)'), S('مثلاً 3', 'e.g. 3')) + numField('sq_r', S('قدر نسبت: d (حسابی) یا r (هندسی)', 'Common difference d (arithmetic) or ratio r (geometric)'), S('مثلاً 4', 'e.g. 4')) + numField('sq_n', S('n (شمارهٔ جمله)', 'n (term number)'), S('مثلاً 10', 'e.g. 10')),
+      button: S('محاسبه', 'Calculate'),
+      run: runSeq
+    },
+    words: {
+      title: S('تبدیل عدد به حروف', 'Number to Words'),
+      desc: S('عدد را چطور به حروف و عدد رومی تبدیل کنیم؟', 'How do we turn a number into words or a Roman numeral?'),
+      help: S('یک عدد صحیح (تا ۱۸ رقم) وارد کن تا به حروف فارسی و انگلیسی نوشته شود. اگر عدد رومی (مثل XIV) وارد کنی به عدد معمولی تبدیل می‌شود. عدد رومی فقط برای ۱ تا ۳۹۹۹ تعریف می‌شود.',
+              'Enter a whole number (up to 18 digits) to see it in Persian and English words. If you enter a Roman numeral (like XIV) it is converted to an ordinary number. Roman numerals are defined only for 1 to 3999.'),
+      fields: '<label>' + S('عدد یا عدد رومی', 'Number or Roman numeral') + '</label><input id="nw_x" type="text" inputmode="text" autocomplete="off" data-digits="text" placeholder="' + S('مثلاً 1234 یا XIV', 'e.g. 1234 or XIV') + '">' +
+              '<label>' + S('واحد پول', 'Currency') + '</label><select id="nw_unit"><option value="none">' + S('بدون واحد', 'No unit') + '</option><option value="toman">' + S('تومان', 'Toman') + '</option><option value="rial">' + S('ریال', 'Rial') + '</option></select>',
+      button: S('تبدیل', 'Convert'),
+      run: runWords
+    },
+    graph: {
+      title: S('رسم نمودار', 'Function Grapher'),
+      desc: S('نمودار خط و سهمی چطور رسم می‌شود؟', 'How are lines and parabolas graphed?'),
+      help: S('نوع نمودار را انتخاب کن و ضریب‌ها را با لغزنده یا عدد تغییر بده. نمودار را با لمس یا ماوس جابه‌جا کن و با دو انگشت یا چرخ ماوس بزرگ و کوچک کن. در حالت دلخواه می‌توانی مثلاً x^2 - 3x + 1 یا sin(x) بنویسی.',
+              'Choose the graph type and change the coefficients with the sliders or by typing. Drag the graph with touch or mouse and zoom with two fingers or the mouse wheel. In custom mode you can type, for example, x^2 - 3x + 1 or sin(x).'),
+      fields: '<label>' + S('نوع نمودار', 'Graph type') + '</label><select id="gr_mode"><option value="line">' + S('خط  y = ax + b', 'Line  y = ax + b') + '</option><option value="quad">' + S('سهمی  y = ax² + bx + c', 'Parabola  y = ax² + bx + c') + '</option><option value="custom">' + S('تابع دلخواه  y = f(x)', 'Custom  y = f(x)') + '</option></select>' +
+              '<div id="gr_abwrap">' + graphField('a', S('a (شیب)', 'a (slope)'), '1') + graphField('b', S('b (عرض از مبدأ)', 'b (y-intercept)'), '0') + '</div>' +
+              graphField('c', 'c', '0') +
+              '<div id="gr_fwrap"><label>f(x)</label><input id="gr_f" type="text" inputmode="text" autocomplete="off" data-digits="text" value="x^2 - 3x + 1" spellcheck="false" style="direction:ltr;text-align:left"></div>' +
+              '<canvas id="gr_canvas" role="img" aria-label="' + S('نمودار تابع', 'Graph of the function') + '" style="display:block;width:100%;height:320px;margin:6px 0 8px;border:1.5px solid var(--line);border-radius:14px;touch-action:none;cursor:grab"></canvas>' +
+              '<div style="display:flex;gap:8px;margin:0 0 12px"><button type="button" id="gr_zin" class="toolbar-button" aria-label="+">+</button><button type="button" id="gr_zout" class="toolbar-button" aria-label="−">\u2212</button><button type="button" id="gr_reset" class="toolbar-button">' + S('بازنشانی نما', 'Reset view') + '</button></div>',
+      button: S('رسم نمودار و نمایش اطلاعات', 'Draw graph and show details'),
+      run: runGraph,
+      mount: mountGrapher
+    },
     gpa: {
       title: S('محاسبه معدل', 'GPA Calculator'),
       desc: S('معدل چطور حساب می‌شود؟', 'How is the GPA calculated?'),
@@ -589,6 +1272,14 @@
       var res = cfg.run(), out = document.getElementById('extraResult');
       out.hidden = false;
       out.textContent = res.text;
+      var oldLink = document.getElementById('graphLinkWrap'); if (oldLink) oldLink.remove();
+      if (res.graph) {
+        var gw = document.createElement('div'); gw.id = 'graphLinkWrap'; gw.style.margin = '10px 0';
+        var ga = document.createElement('a'), qs = 'mode=' + res.graph.mode + '&a=' + encodeURIComponent(String(parseFloat(res.graph.a.toPrecision(10)))) + '&b=' + encodeURIComponent(String(parseFloat(res.graph.b.toPrecision(10)))) + (res.graph.mode === 'quad' ? '&c=' + encodeURIComponent(String(parseFloat(res.graph.c.toPrecision(10)))) : '');
+        ga.href = '/function-grapher/?' + qs; ga.className = 'action-button'; ga.style.cssText = 'display:block;text-align:center;text-decoration:none';
+        ga.textContent = t('نمودار را ببین', 'View the graph');
+        gw.appendChild(ga); out.parentNode.insertBefore(gw, out.nextSibling);
+      }
       if (res.detail) record(cfg.title, res.detail, res.result);
     };
     if (cfg.mount) cfg.mount(page);

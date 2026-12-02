@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta name="site-build" content="87904582">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>واریانس و انحراف معیار چیست؟ فرمول و مثال | ابزارهای ریاضی</title>
+<meta name="description" content="میانگین، میانه، مد، واریانس و انحراف معیار را با مثال حل‌شده یاد بگیر و تفاوت جامعه و نمونه را بفهم.">
+<meta name="theme-color" content="#2457c5">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://math-tools.ir/articles/variance-and-standard-deviation/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="fa_IR">
+<meta property="og:site_name" content="ابزارهای ریاضی آنلاین">
+<meta property="og:title" content="واریانس و انحراف معیار چیست؟ فرمول و مثال | ابزارهای ریاضی">
+<meta property="og:description" content="میانگین، میانه، مد، واریانس و انحراف معیار را با مثال حل‌شده یاد بگیر و تفاوت جامعه و نمونه را بفهم.">
+<meta property="og:url" content="https://math-tools.ir/articles/variance-and-standard-deviation/">
+<meta name="twitter:card" content="summary">
+<link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/assets/fonts/Vazirmatn-subset.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/articles.css?v=71ba04c0">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "واریانس و انحراف معیار چیست؟",
+  "description": "میانگین، میانه، مد، واریانس و انحراف معیار را با مثال حل‌شده یاد بگیر و تفاوت جامعه و نمونه را بفهم.",
+  "inLanguage": "fa",
+  "datePublished": "2026-11-30",
+  "dateModified": "2026-11-30",
+  "mainEntityOfPage": "https://math-tools.ir/articles/variance-and-standard-deviation/",
+  "author": {
+    "@type": "Organization",
+    "name": "ابزارهای ریاضی"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "ابزارهای ریاضی"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "انحراف معیار صفر یعنی چه؟",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "یعنی همهٔ داده‌ها با هم برابرند و هیچ پراکندگی‌ای وجود ندارد."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "چرا اختلاف‌ها را به توان ۲ می‌رسانیم؟",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "چون اختلاف‌های مثبت و منفی یکدیگر را خنثی می‌کنند و مجموعشان صفر می‌شود؛ مربع‌گیری همه را نامنفی می‌کند."
+      }
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "ابزارهای ریاضی آنلاین",
+      "item": "https://math-tools.ir/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "مقاله‌های آموزشی",
+      "item": "https://math-tools.ir/articles/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "واریانس و انحراف معیار چیست؟",
+      "item": "https://math-tools.ir/articles/variance-and-standard-deviation/"
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="ar-top"><a class="ar-brand" href="/"><span class="ar-mark" aria-hidden="true">∑</span><span>ابزارهای ریاضی</span></a><nav><a class="ar-link" href="/articles/">مقاله‌ها</a><button type="button" id="arTheme" class="ar-theme">🌙 حالت تیره</button></nav></header>
+<main class="ar">
+<h1>واریانس و انحراف معیار چیست؟</h1>
+<p class="ar-lead">میانگین فقط مرکز داده‌ها را نشان می‌دهد. واریانس و انحراف معیار نشان می‌دهند داده‌ها چقدر دور یا نزدیک به میانگین پخش شده‌اند. انحراف معیار کوچک یعنی داده‌ها به هم نزدیک‌اند.</p>
+<div class="ar-cta"><a href="/statistics-calculator/"><span>ابزار آمار و انحراف معیار را امتحان کن</span><span aria-hidden="true">←</span></a><a href="/gpa-calculator/"><span>ابزار محاسبه معدل را امتحان کن</span><span aria-hidden="true">←</span></a></div>
+<h2>مراحل محاسبه</h2>
+<ol><li>میانگین را حساب کن.</li><li>اختلاف هر داده را با میانگین بنویس و به توان ۲ برسان.</li><li>مجموع این مربع‌ها را بر n (جامعه) یا n − ۱ (نمونه) تقسیم کن؛ این واریانس است.</li><li>از واریانس جذر بگیر؛ این انحراف معیار است.</li></ol>
+<h2>مثال حل‌شده</h2>
+<div class="ar-ex"><h3>داده‌ها: ۲، ۴، ۴، ۴، ۵، ۵، ۷، ۹</h3><p>میانگین = ۴۰ ÷ ۸ = ۵</p><p>مربع اختلاف‌ها: ۹، ۱، ۱، ۱، ۰، ۰، ۴، ۱۶ که مجموعشان ۳۲ است</p><p>واریانس جامعه = ۳۲ ÷ ۸ = ۴ و انحراف معیار جامعه = ۲</p><p>واریانس نمونه = ۳۲ ÷ ۷ ≈ ۴٫۵۷۱ و انحراف معیار نمونه ≈ ۲٫۱۳۸</p><p>میانه = ۴٫۵ (میانگین دو عدد وسط ۴ و ۵) و مد = ۴</p></div>
+<h2>جامعه یا نمونه؟</h2>
+<p>اگر همهٔ اعضای گروه را داری (مثلاً نمرهٔ همهٔ دانش‌آموزان یک کلاس) از تقسیم بر n استفاده کن. اگر فقط بخشی از یک گروه بزرگ‌تر را داری، تقسیم بر n − ۱ برآورد بهتری می‌دهد.</p>
+<h2>کاربرد در زندگی روزمره</h2>
+<p>در عمل، انحراف معیار به مقایسهٔ گروه‌ها کمک می‌کند. دو کلاس می‌توانند میانگین نمرهٔ یکسانی داشته باشند، اما در کلاسی که انحراف معیار کمتر است نمره‌ها به هم نزدیک‌ترند و در کلاس دیگر فاصلهٔ دانش‌آموزان قوی و ضعیف بیشتر است.</p>
+<div class="ar-mistake"><strong>اشتباه رایج</strong><p>واریانس جامعه (تقسیم بر n) و نمونه (تقسیم بر n − ۱) را با هم یکی نکن و جذر واریانس را فراموش نکن.</p></div>
+<h2>تمرین با پاسخ</h2>
+<details><summary>برای داده‌های ۱، ۲، ۳، ۴، ۵ واریانس و انحراف معیار را حساب کن.</summary><p>میانگین ۳ است و مربع اختلاف‌ها ۴، ۱، ۰، ۱، ۴ هستند (مجموع ۱۰). جامعه: واریانس ۲ و انحراف معیار ≈ ۱٫۴۱۴. نمونه: واریانس ۲٫۵ و انحراف معیار ≈ ۱٫۵۸۱.</p></details>
+<h2>سؤال‌های متداول</h2>
+<details><summary>انحراف معیار صفر یعنی چه؟</summary><p>یعنی همهٔ داده‌ها با هم برابرند و هیچ پراکندگی‌ای وجود ندارد.</p></details><details><summary>چرا اختلاف‌ها را به توان ۲ می‌رسانیم؟</summary><p>چون اختلاف‌های مثبت و منفی یکدیگر را خنثی می‌کنند و مجموعشان صفر می‌شود؛ مربع‌گیری همه را نامنفی می‌کند.</p></details>
+<h2>بیشتر بخوان</h2>
+<ul class="ar-list"><li><a href="/articles/how-to-calculate-gpa/">معدل چطور حساب می‌شود؟<span>معدل وزنی دانشگاه و معدل دبیرستان را با مثال حل‌شده حساب کن و تفاوت آن با میانگین ساده را بفهم.</span></a></li><li><a href="/articles/how-to-calculate-percentage/">درصد چطور حساب می‌شود؟<span>محاسبهٔ درصد را با مثال یاد بگیر: درصد یک عدد، چند درصد بودن، تخفیف، افزایش و کاهش درصدی.</span></a></li></ul>
+<div class="ar-foot"><a href="/">همهٔ ابزارها</a><a href="/articles/">همهٔ مقاله‌ها</a></div>
+</main>
+<script src="/assets/article.js?v=44865f91"></script>
+<script src="/assets/pwa.js?v=69992da8"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+.share-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px}
+.share-bar[hidden]{display:none}
+.share-btn{font:inherit;font-size:.95rem;cursor:pointer;border:1.5px solid var(--line,#dfe5f3);background:var(--surface-2,#f2f5fc);color:var(--text,#14203a);border-radius:12px;padding:9px 14px;min-height:42px}
+.share-btn:hover,.share-btn:focus-visible{border-color:var(--primary,#4f46e5);outline:none}
+.share-toast{font-size:.9rem;color:var(--ok,#0f9d76)}
+.footer-link{color:inherit;opacity:.85;text-decoration:underline}
+.install-btn{display:block;margin:14px auto 4px;font:inherit;font-size:.95rem;cursor:pointer;border:1.5px solid var(--line,#dfe5f3);background:var(--surface-2,#f2f5fc);color:var(--text,#14203a);border-radius:12px;padding:9px 16px}
+.install-btn[hidden]{display:none}
+.install-note{display:block;text-align:center;font-size:.85rem;color:var(--muted,#475572);margin:2px 12px 8px}

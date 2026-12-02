@@ -166,6 +166,7 @@ def feedback_fix(text):
         </div>
       </div>
     </section>'''
+    text = re.sub(r'<section class="seo-learning".*?</section>\s*','',text,count=1,flags=re.S)
     text = re.sub(r'<section class="feedback-panel".*?</section>', lambda m: section, text, count=1, flags=re.S)
     pills = '''<ul class="hero-pills"><li>✓ رایگان</li><li>✓ بدون ثبت‌نام</li><li>✓ همراه با مراحل حل</li><li>✓ فارسی و English</li></ul>
     <button class="hero-button'''
@@ -192,7 +193,7 @@ FEEDBACK_DIALOG='''<dialog id="feedbackDialog" class="feedback-dialog" aria-labe
 </div>
 </dialog>
 '''
-ASSETS_HEAD='<link rel="preload" href="/assets/fonts/Vazirmatn-subset.woff2" as="font" type="font/woff2" crossorigin>\n<link rel="stylesheet" href="/assets/style.css">\n<link rel="stylesheet" href="/assets/pages.css">\n<link rel="stylesheet" href="/assets/theme.css">\n<link rel="stylesheet" href="/assets/feedback.css">\n</head>'
+ASSETS_HEAD='<link rel="preload" href="/assets/fonts/Vazirmatn-subset.woff2" as="font" type="font/woff2" crossorigin>\n<link rel="stylesheet" href="/assets/style.css">\n<link rel="stylesheet" href="/assets/pages.css">\n<link rel="stylesheet" href="/assets/theme.css">\n<link rel="stylesheet" href="/assets/feedback.css">\n<link rel="stylesheet" href="/assets/share.css">\n<link rel="manifest" href="/manifest.webmanifest">\n<link rel="apple-touch-icon" href="/apple-touch-icon.png">\n</head>'
 ASSETS_TAIL=FEEDBACK_DIALOG+'''<button id="languageToggle" type="button" aria-label="Switch language">English</button>
 <script src="/assets/digits.js"></script>
 <script src="/assets/app-main.js"></script>
@@ -202,6 +203,8 @@ ASSETS_TAIL=FEEDBACK_DIALOG+'''<button id="languageToggle" type="button" aria-la
 <script src="/assets/feedback.js"></script>
 <script src="/assets/bidi.js"></script>
 <script src="/assets/routes.js"></script>
+<script src="/assets/share.js"></script>
+<script src="/assets/pwa.js"></script>
 </body>
 </html>
 '''
@@ -226,6 +229,15 @@ ICONS={
  'extra-comb':'<path d="M5 19V6l6 13V6M16 6v8M16 18v.01"/>',
  'extra-ratio':'<path d="M4 8h6M4 16h6M14 8h6M14 16h3"/>',
  'extra-system':'<path d="M4 7l16 10M4 17L20 7"/>',
+ 'extra-gpa':'<path d="M3 9l9-4 9 4-9 4-9-4z"/><path d="M7 11.5V15c0 1 2.2 2 5 2s5-1 5-2v-3.5"/>',
+ 'extra-units':'<rect x="3" y="9" width="18" height="6" rx="1"/><path d="M7 9v3M11 9v2M15 9v3M19 9v2"/>',
+ 'extra-stats':'<path d="M5 20V10M12 20V4M19 20v-7"/>',
+ 'extra-volume':'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+ 'extra-trig':'<path d="M4 19h16M4 19L16 7"/><path d="M10 19a6 6 0 0 0-1.7-4.2"/>',
+ 'extra-matrix':'<path d="M8 4H5v16h3M16 4h3v16h-3"/><path d="M10 9h.01M14 9h.01M10 15h.01M14 15h.01" stroke-width="3"/>',
+ 'extra-seq':'<path d="M4 19h4v-5h4v-5h4V5h4"/>',
+ 'extra-words':'<path d="M5 17l3.5-10L12 17M6.4 13.5h4.2"/><path d="M15 12h4M15 16h4"/>',
+ 'extra-graph':'<path d="M4 4v16h16"/><path d="M7 15c3-9 6 3 11-8"/>',
 }
 def svg(pid):
     return '<svg viewBox="0 0 24 24" aria-hidden="true">%s</svg>'%ICONS[pid]
@@ -258,6 +270,7 @@ def iconize(body):
 def home_html():
     body=iconize(add_cards(bump('\n'.join(BODY_LINES))))
     body=body.replace('<body>','<body data-tool="home">',1)
+    body=body.replace('<span>✦ یاد بگیر، محاسبه کن، پیشرفت کن</span>','<span>✦ یاد بگیر، محاسبه کن، پیشرفت کن</span>\n    <a class="footer-link" href="/articles/">مقاله‌های آموزشی</a>\n    <a class="footer-link" href="/whats-new/">چه چیزی جدید است</a>',1)
     # real links on the home cards for crawlers (JS handlers still work)
     def card(m):
         pid=m.group(1); rest=m.group(0)
@@ -299,11 +312,24 @@ def tool_html(t):
     body=body.replace('</main>','</main>\n'+seo,1)
     return head+'\n'+ASSETS_HEAD+'\n'+body+'\n'+ASSETS_TAIL
 
+from articles import ARTICLES
+from mistakes import MISTAKES
+BYART={a['slug']:a for a in ARTICLES}
+TOOL_ARTICLES={}
+for _a in ARTICLES:
+    for _ts in _a['tools']:
+        assert _ts in BYSLUG, ('article refers to unknown tool',_a['slug'],_ts)
+        TOOL_ARTICLES.setdefault(_ts,[]).append(_a)
+    for _r in _a['related']: assert _r in BYART or _r in BYSLUG, ('unknown related',_a['slug'],_r)
+for _t in TOOLS: assert _t['slug'] in MISTAKES, ('missing common-mistake text',_t['slug'])
+
 def seo_block(t):
     rel=''.join('<li><a href="/%s/">%s</a></li>'%(r,e(BYSLUG[r]['name'])) for r in t['related'])
     faq=''.join('<details><summary>%s</summary><p>%s</p></details>'%(e(q),e(a)) for q,a in t['faq'])
     steps=''.join('<li>%s</li>'%e(x) for x in t['steps'])
     about=''.join('<p>%s</p>'%x for x in t['about'])
+    al=TOOL_ARTICLES.get(t['slug'],[])
+    arts=('<nav class="tool-related" aria-label="مقاله‌های آموزشی"><h3>مقاله‌های آموزشی</h3><ul>'+''.join('<li><a href="/articles/%s/">%s</a></li>'%(a['slug'],e(a['h1'])) for a in al)+'</ul></nav>') if al else ''
     return f'''<section class="tool-seo" aria-labelledby="seo-about">
   <h2 id="seo-about">درباره‌ی {e(t['name'])}</h2>
   {about}
@@ -311,9 +337,11 @@ def seo_block(t):
   <ol>{steps}</ol>
   <h3>مثال</h3>
   <p>{e(t['example'])}</p>
+  <h3>اشتباه رایج</h3>
+  <p>{e(MISTAKES[t['slug']])}</p>
   <h3>سؤال‌های متداول</h3>
   {faq}
-  <nav class="tool-related" aria-label="ابزارهای مرتبط"><h3>ابزارهای مرتبط</h3><ul>{rel}<li><a href="/">همهٔ ابزارها</a></li></ul></nav>
+  {arts}<nav class="tool-related" aria-label="ابزارهای مرتبط"><h3>ابزارهای مرتبط</h3><ul>{rel}<li><a href="/">همهٔ ابزارها</a></li></ul></nav>
 </section>'''
 
 import hashlib
@@ -338,10 +366,91 @@ write('index.html',home_html())
 for t in TOOLS:
     write('%s/index.html'%t['slug'],tool_html(t))
 
-urls=[BASE+'/']+[BASE+'/%s/'%t['slug'] for t in TOOLS]
-sm='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join('  <url><loc>%s</loc><lastmod>2026-11-19</lastmod></url>\n'%u for u in urls)+'</urlset>\n'
+
+# ---------------- articles, what's new, sitemap, PWA ----------------
+import json
+TODAY='2026-11-30'
+def shell(title,desc,path,inner,ld=(),og='article'):
+    url=BASE+path
+    lds=''.join(jsonld(x)+'\n' for x in ld)
+    return ('<!DOCTYPE html>\n<html lang="fa" dir="rtl">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
+     '<title>%s</title>\n<meta name="description" content="%s">\n<meta name="theme-color" content="#2457c5">\n<meta name="robots" content="index, follow">\n'
+     '<link rel="canonical" href="%s">\n<meta property="og:type" content="%s">\n<meta property="og:locale" content="fa_IR">\n<meta property="og:site_name" content="ابزارهای ریاضی آنلاین">\n'
+     '<meta property="og:title" content="%s">\n<meta property="og:description" content="%s">\n<meta property="og:url" content="%s">\n<meta name="twitter:card" content="summary">\n'
+     '<link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">\n<link rel="manifest" href="/manifest.webmanifest">\n<link rel="apple-touch-icon" href="/apple-touch-icon.png">\n'
+     '<link rel="preload" href="/assets/fonts/Vazirmatn-subset.woff2" as="font" type="font/woff2" crossorigin>\n<link rel="stylesheet" href="/assets/articles.css">\n%s</head>\n<body>\n'
+     '<header class="ar-top"><a class="ar-brand" href="/"><span class="ar-mark" aria-hidden="true">∑</span><span>ابزارهای ریاضی</span></a><nav><a class="ar-link" href="/articles/">مقاله‌ها</a><button type="button" id="arTheme" class="ar-theme">🌙 حالت تیره</button></nav></header>\n'
+     '<main class="ar">\n%s\n</main>\n<script src="/assets/article.js"></script>\n<script src="/assets/pwa.js"></script>\n</body>\n</html>\n')%(e(title),e(desc),url,og,e(title),e(desc),url,lds,inner)
+
+def blocks_html(bl):
+    out=''
+    for x in bl:
+        if isinstance(x,str): out+='<p>%s</p>\n'%e(x)
+        elif x[0] in ('ul','ol'): out+='<%s>%s</%s>\n'%(x[0],''.join('<li>%s</li>'%e(i) for i in x[1]),x[0])
+        elif x[0]=='ex': out+='<div class="ar-ex"><h3>%s</h3>%s</div>\n'%(e(x[1]),''.join('<p>%s</p>'%e(l) for l in x[2]))
+    return out
+
+def article_html(a):
+    path='/articles/%s/'%a['slug']
+    secs=''.join('<h2>%s</h2>\n%s'%(e(h),blocks_html(bl)) for h,bl in a['sections'])
+    cta=''.join('<a href="/%s/"><span>ابزار %s را امتحان کن</span><span aria-hidden="true">←</span></a>'%(ts,e(BYSLUG[ts]['name'])) for ts in a['tools'])
+    prac=''.join('<details><summary>%s</summary><p>%s</p></details>'%(e(q),e(r)) for q,r in a['practice'])
+    faq=''.join('<details><summary>%s</summary><p>%s</p></details>'%(e(q),e(r)) for q,r in a['faq'])
+    rel=''
+    for r in a['related']:
+        if r in BYART: rel+='<li><a href="/articles/%s/">%s<span>%s</span></a></li>'%(r,e(BYART[r]['h1']),e(BYART[r]['desc']))
+        else: rel+='<li><a href="/%s/">ابزار %s<span>%s</span></a></li>'%(r,e(BYSLUG[r]['name']),e(BYSLUG[r]['desc']))
+    inner=('<h1>%s</h1>\n<p class="ar-lead">%s</p>\n<div class="ar-cta">%s</div>\n%s<div class="ar-mistake"><strong>اشتباه رایج</strong><p>%s</p></div>\n'
+           '<h2>تمرین با پاسخ</h2>\n%s\n<h2>سؤال‌های متداول</h2>\n%s\n<h2>بیشتر بخوان</h2>\n<ul class="ar-list">%s</ul>\n'
+           '<div class="ar-foot"><a href="/">همهٔ ابزارها</a><a href="/articles/">همهٔ مقاله‌ها</a></div>')%(e(a['h1']),e(a['intro']),cta,secs,e(a['mistake']),prac,faq,rel)
+    ld=[{"@context":"https://schema.org","@type":"Article","headline":a['h1'],"description":a['desc'],"inLanguage":"fa","datePublished":TODAY,"dateModified":TODAY,
+         "mainEntityOfPage":BASE+path,"author":{"@type":"Organization","name":"ابزارهای ریاضی"},"publisher":{"@type":"Organization","name":"ابزارهای ریاضی"}},
+        {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":r}} for q,r in a['faq']]},
+        {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[
+          {"@type":"ListItem","position":1,"name":"ابزارهای ریاضی آنلاین","item":BASE+"/"},
+          {"@type":"ListItem","position":2,"name":"مقاله‌های آموزشی","item":BASE+"/articles/"},
+          {"@type":"ListItem","position":3,"name":a['h1'],"item":BASE+path}]}]
+    return shell(a['title'],a['desc'],path,inner,ld)
+
+write('articles/index.html',shell('مقاله‌های آموزشی ریاضی | ابزارهای ریاضی','مقاله‌های کوتاه و ساده ریاضی با مثال حل‌شده: ب.م.م، عدد اول، درصد، معدل، معادلهٔ درجه دوم، آمار و ...','/articles/',
+  '<h1>مقاله‌های آموزشی ریاضی</h1>\n<p class="ar-lead">مقاله‌های کوتاه با مثال حل‌شده؛ هر کدام به ابزار مربوطش لینک دارد تا جواب خودت را هم حساب کنی.</p>\n<ul class="ar-list">'
+  +''.join('<li><a href="/articles/%s/">%s<span>%s</span></a></li>'%(a['slug'],e(a['h1']),e(a['desc'])) for a in ARTICLES)+'</ul>\n<div class="ar-foot"><a href="/">همهٔ ابزارها</a></div>',
+  [{"@context":"https://schema.org","@type":"CollectionPage","name":"مقاله‌های آموزشی ریاضی","url":BASE+"/articles/","inLanguage":"fa"}],og='website'))
+for a in ARTICLES: write('articles/%s/index.html'%a['slug'],article_html(a))
+
+WHATS_NEW=[
+ ('۹ آذر ۱۴۰۵ (نسخهٔ پیش‌انتشار)',[
+   'شش ابزار تازه: حجم اشکال، مثلثات، ماتریس، دنبالهٔ حسابی و هندسی، تبدیل عدد به حروف و رسم نمودار.',
+   'دکمه‌های «کپی جواب» و «لینک اشتراک» روی همهٔ ابزارها؛ لینک، همان مسئلهٔ حل‌شده را باز می‌کند.',
+   'دکمهٔ «نمودار را ببین» در معادلهٔ خط و معادلهٔ درجه دوم.',
+   'ده مقالهٔ آموزشی کوتاه با مثال حل‌شده، تمرین و لینک به ابزارها.',
+   'نصب روی گوشی و کار آفلاین (PWA).',
+   'بخش «اشتباه رایج» زیر هر ابزار.',
+   'حذف بخش «راهنمای کوتاه» از صفحهٔ اصلی.']),
+ ('نسخه‌های قبلی',[
+   'سه ابزار محاسبه معدل، تبدیل واحد و آمار و انحراف معیار.',
+   'هجده ابزار اول با صفحهٔ جدا، مراحل حل، نسخهٔ انگلیسی، حالت تیره و تاریخچه.'])]
+write('whats-new/index.html',shell('چه چیزی جدید است؟ | ابزارهای ریاضی','فهرست تغییرها و ابزارهای تازهٔ سایت ابزارهای ریاضی.','/whats-new/',
+  '<h1>چه چیزی جدید است؟</h1>\n'+''.join('<h2>%s</h2>\n<ul>%s</ul>\n'%(e(d),''.join('<li>%s</li>'%e(i) for i in items)) for d,items in WHATS_NEW)+'<div class="ar-foot"><a href="/">همهٔ ابزارها</a><a href="/articles/">مقاله‌ها</a></div>',[],og='website'))
+
+urls=[BASE+'/',BASE+'/articles/',BASE+'/whats-new/']+[BASE+'/%s/'%t['slug'] for t in TOOLS]+[BASE+'/articles/%s/'%a['slug'] for a in ARTICLES]
+sm='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join('  <url><loc>%s</loc><lastmod>%s</lastmod></url>\n'%(u,TODAY) for u in urls)+'</urlset>\n'
 write('sitemap.xml',sm)
-print('built', len(TOOLS)+1,'pages')
+
+# --- PWA: manifest + service worker (cache name changes whenever any page or asset changes)
+manifest={"name":"ابزارهای ریاضی","short_name":"ابزار ریاضی","description":"ماشین‌حساب و ابزارهای رایگان ریاضی با مراحل حل","lang":"fa","dir":"rtl",
+ "start_url":"/","scope":"/","display":"standalone","background_color":"#f4f6fc","theme_color":"#2457c5",
+ "icons":[{"src":"/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+          {"src":"/icon-maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
+write('manifest.webmanifest',json.dumps(manifest,ensure_ascii=False,indent=1)+'\n')
+pages=['/','/articles/','/whats-new/']+['/%s/'%t['slug'] for t in TOOLS]+['/articles/%s/'%a['slug'] for a in ARTICLES]
+files=['/assets/%s?v=%s'%(f,v) for f,v in sorted(_V.items())]+['/assets/fonts/Vazirmatn-subset.woff2','/manifest.webmanifest']
+files=[f for f in files if os.path.exists(f.split('?')[0].lstrip('/'))]
+_sig=hashlib.md5(''.join(open(p.strip('/')+'/index.html' if p!='/' else 'index.html','rb').read().decode('utf-8') for p in pages).encode()+BUILD.encode()).hexdigest()[:10]
+SW=open('sw.template.js',encoding='utf-8').read().replace('__VERSION__',_sig).replace('__PRECACHE__',json.dumps(pages+files,ensure_ascii=False))
+write('sw.js',SW)
+
+print('built', len(TOOLS)+1,'tool pages +',len(ARTICLES),'articles; sw version',_sig)
 
 write('robots.txt','User-agent: *\nAllow: /\n\nSitemap: https://math-tools.ir/sitemap.xml\n')
 links=''.join('<li><a href="/%s/">%s</a></li>'%(t['slug'],e(t['name'])) for t in TOOLS)

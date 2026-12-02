@@ -3,6 +3,12 @@
     "محاسبه معدل":"GPA Calculator",
     "تبدیل واحد":"Unit Converter",
     "آمار و انحراف معیار":"Statistics and Standard Deviation",
+    "حجم اشکال":"Volume of Solids",
+    "مثلثات":"Trigonometry",
+    "ماتریس":"Matrix Calculator",
+    "دنبالهٔ حسابی و هندسی":"Arithmetic and Geometric Sequences",
+    "تبدیل عدد به حروف":"Number to Words",
+    "رسم نمودار":"Function Grapher",
     "معادله خط":"Line Equation",
     "ساده کردن کسر":"Simplify a Fraction",
     "مساحت و محیط اشکال":"Area and Perimeter",
@@ -42,9 +48,9 @@
     "حالت تیره":"Dark mode","حالت روشن":"Light mode",
     "✦ همراه هوشمند ریاضی تو":"✦ Your smart math companion",
     "ابزارهای ریاضی آنلاین؛ محاسبه آسان و رایگان":"Online Math Tools — Easy and Free Calculations",
-    "با ۲۱ ابزار رایگان ریاضی، محاسباتی مثل کسر و درصد، میانگین، ب.م.م و ک.م.م و پیدا کردن اعداد اول را آنلاین انجام بده؛ بدون نیاز به نصب برنامه.":"Use 21 free online math tools to calculate fractions, percentages, averages, GCD and LCM, and find prime numbers — no installation required.",
+    "با ۲۷ ابزار رایگان ریاضی، محاسباتی مثل کسر و درصد، میانگین، ب.م.م و ک.م.م و پیدا کردن اعداد اول را آنلاین انجام بده؛ بدون نیاز به نصب برنامه.":"Use 27 free online math tools to calculate fractions, percentages, averages, GCD and LCM, and find prime numbers — no installation required.",
     "شروع با تجزیه اعداد":"Start Factoring Numbers","جعبه‌ابزار ریاضی":"Math Toolbox",
-    "ابزار موردنیازت را انتخاب کن.":"Choose the tool you need.","21 ابزار":"21 tools",
+    "ابزار موردنیازت را انتخاب کن.":"Choose the tool you need.","27 ابزار":"27 tools",
     "جست‌وجوی ابزار":"Search tools","♡ علاقه‌مندی‌ها":"♡ Favorites",
     "همه":"All","محاسبات پایه":"Basic calculations","نظریه اعداد":"Number theory",
     "باز کردن ابزار ←":"Open tool →","ماشین‌حساب دنباله‌ای":"Sequence Calculator",
@@ -155,14 +161,16 @@
     "تنظیمات ظاهری":"Appearance settings","نمایش فشرده‌تر":"Compact layout",
     "نوشته‌های بزرگ‌تر":"Larger text","این ابزار چگونه کار می‌کند؟":"How does this tool work?"
   };
+  const exactOnly = new Set(["حجم اشکال","مثلثات","ماتریس","دنبالهٔ حسابی و هندسی","تبدیل عدد به حروف","رسم نمودار"]); // tool names: translate only when they are the whole text
   const exact = value => translations[value] || value;
   // فهرست ترجمه‌ها فقط یک‌بار ساخته و مرتب می‌شود تا تغییر زبان سریع‌تر باشد.
   const translationKeys = Object.keys(translations).sort((a,b)=>b.length-a.length);
   function translateText(value){
     if(!value || !/[\u0600-\u06FF]/.test(value)) return value;
     if(translations[value]) return translations[value];
+    const own=window.__extraMap; if(own){const k=value.trim(); if(own[k]) return value.replace(k,own[k]);}
     let out=value;
-    for(const key of translationKeys){if(key.length>2 && out.includes(key)) out=out.split(key).join(translations[key]);}
+    for(const key of translationKeys){if(key.length>2 && !exactOnly.has(key) && out.includes(key)) out=out.split(key).join(translations[key]);}
     return out;
   }
   function translateNode(node){
